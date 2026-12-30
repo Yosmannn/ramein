@@ -1,0 +1,64 @@
+import { useEffect, useState } from 'react'
+import { MapPin } from 'lucide-react'
+import { locale, t } from './i18n.js'
+
+// Saran lokasi Indonesia dari Photon (data OpenStreetMap), muncul setelah 3 huruf
+export default function LocationInput({ defaultValue = '', defaultCoords = null }) {
+  const [coords, setCoords] = useState(defaultCoords)
+  const [value, setValue] = useState(defaultValue)
+  const [query, setQuery] = useState('')
+  const [places, setPlaces] = useState([])
+
+  useEffect(() => {
+    setPlaces([])
+    if (query.trim().length < 3) return undefined
+    const controller = new AbortController()
+    // tunggu sebentar setelah berhenti mengetik, supaya tidak membebani server
+    const timer = setTimeout(async () => {
+      try {
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=15&bbox=95,-11,141,6&lang=${locale() === 'id-ID' ? 'default' : 'en'}`
+        const response = await fetch(url, { signal: controller.signal })
+        if (!response.ok) return
+        const data = await response.json()
+        const found = new Map()
+        data.features
+          .filter((feature) => feature.properties.countrycode === 'ID')
+          .forEach(({ properties: p, geometry }) => {
+            const label = [...new Set([p.name, p.district, p.city || p.county, p.state].filter(Boolean))].join(', ')
+            if (label && !found.has(label)) found.set(label, { label, coords: [geometry.coordinates[1], geometry.coordinates[0]] })
+          })
+        setPlaces([...found.values()].slice(0, 5))
+      } catch {
+        // offline atau dibatalkan: pengguna tetap bisa mengetik manual
+      }
+    }, 400)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query])
+
+  const choose = (place) => {
+    setValue(place.label)
+    setCoords(place.coords)
+    setQuery('')
+  }
+
+  return (
+    <div className="location-field">
+      <label><span>{t('Location')}</span>
+        <input name="location" value={value} onChange={(event) => { setValue(event.target.value); setQuery(event.target.value); setCoords(null) }} type="text" placeholder={t('Type at least 3 letters, e.g. Kebayoran')} autoComplete="off" required />
+      </label>
+      <input type="hidden" name="lat" value={coords?.[0] ?? ''} />
+      <input type="hidden" name="lng" value={coords?.[1] ?? ''} />
+      {places.length > 0 && (
+        <ul className="location-list">
+          {places.map((place) => (
+            <li key={place.label}><button type="button" onClick={() => choose(place)}><MapPin /><span>{place.label}</span></button></li>
+          ))}
+        </ul>
+      )}
+      {places.length > 0 && <small>Data © OpenStreetMap contributors</small>}
+    </div>
+  )
+}

@@ -1,0 +1,42 @@
+// Teks asli berbahasa Inggris; terjemahan Indonesia ada di sini
+const id = {
+  'Discover': 'Jelajah', 'Explore': 'Jelajah', 'Saved': 'Tersimpan', 'Chats': 'Obrolan', 'Profile': 'Profil',
+  'Your collection': 'Koleksimu', 'Events near you? Ramein!': 'Ada acara di dekatmu? Ramein!', 'Saved events': 'Acara tersimpan', 'Create event': 'Buat acara',
+  'Search events or places': 'Cari acara atau tempat',
+  'All': 'Semua', 'Today': 'Hari ini', 'Tomorrow': 'Besok', 'Sat': 'Sab',
+  'Outdoors': 'Luar ruang', 'Fitness': 'Kebugaran', 'Arts': 'Seni', 'Food': 'Kuliner', 'Social': 'Sosial',
+  'More filters coming soon': 'Filter lain segera hadir',
+  'Join in!': 'Ikut ramein!', 'Leave': 'Keluar', 'Leave event': 'Keluar acara', 'Chat': 'Obrolan', 'Share': 'Bagikan', 'Report': 'Laporkan', 'Report submitted': 'Laporan terkirim',
+  'Edit': 'Ubah', 'Delete': 'Hapus', 'Almost full': 'Hampir penuh', 'Full': 'Penuh', 'Happening now': 'Sedang berlangsung',
+  'In {n} min': '{n} menit lagi', 'In {n} h': '{n} jam lagi', 'In {n} days': '{n} hari lagi',
+  'No saved events yet': 'Belum ada acara tersimpan', 'No events here yet': 'Belum ada acara',
+  'Save an event to keep it here for later.': 'Simpan acara supaya muncul di sini.',
+  'Try another filter or save an event to find it later.': 'Coba filter lain.',
+  'Nothing matches "{q}". Try another word or filter.': 'Tidak ada yang cocok dengan "{q}". Coba kata atau filter lain.',
+  'Map view': 'Peta', 'Map': 'Peta', 'List': 'Daftar', 'Loading map…': 'Memuat peta…',
+  'Hosted by {name}': 'Diadakan oleh {name}', 'you': 'kamu', 'Community organizer': 'Penyelenggara komunitas', 'people': 'orang', '{n} people joined': '{n} orang ikut', 'typing…': 'mengetik…',
+  'Meet neighbors for an easy group activity. Plans and updates will be shared in the event chat.': 'Kegiatan santai bersama. Rencana dan kabar terbaru dibagikan di obrolan acara.',
+  'Group chats': 'Obrolan grup', 'Your chats': 'Obrolanmu', 'No messages yet. Say hi!': 'Belum ada pesan. Sapa duluan!',
+  'Planning': 'Rencana', 'Share plan': 'Bagikan rencana', 'Meet at': 'Kumpul di', 'Are you joining?': 'Kamu ikut?', 'Going': 'Ikut', 'Maybe': 'Mungkin', 'Can’t yet': 'Belum bisa',
+  'Messages': 'Pesan', 'Read by': 'Dibaca oleh', 'Attachment': 'Lampiran', 'Message the group': 'Tulis pesan',
+  'Create an event': 'Buat acara', 'Edit event': 'Ubah acara', 'Event name': 'Nama acara', 'Category': 'Kategori', 'Time': 'Jam', 'Date': 'Tanggal', 'Capacity': 'Kapasitas', 'Location': 'Lokasi', 'Description': 'Deskripsi',
+  'e.g. Evening neighborhood walk': 'mis. Jalan sore bareng', 'What should people know?': 'Apa yang perlu peserta tahu?', 'Publish event': 'Terbitkan', 'Save changes': 'Simpan perubahan',
+  'Type at least 3 letters, e.g. Kebayoran': 'Ketik minimal 3 huruf, mis. Kebayoran',
+  'Photo (optional)': 'Foto (opsional)', 'Remove photo': 'Hapus foto', 'If empty, the picture follows the category.': 'Kalau kosong, gambar mengikuti kategori.', 'If empty, the default photo is used.': 'Kalau kosong, memakai foto bawaan.', 'This photo cannot be read. Try JPG or PNG.': 'Foto tidak bisa dibaca. Coba JPG atau PNG.',
+  'Close': 'Tutup', 'Choose photo': 'Pilih foto', 'Choose area': 'Pilih daerah', 'All Jakarta': 'Seluruh Jakarta', 'Around': 'Sekitar', 'Sort by': 'Urutkan', 'Starting soonest': 'Paling cepat mulai', 'Nearest': 'Terdekat', 'Most popular': 'Paling ramai', 'Nearby': 'Dekat sini', 'Photo preview': 'Pratinjau foto', 'Account': 'Akun', 'Your profile': 'Profilmu', 'Name': 'Nama', 'Username': 'Nama pengguna', 'Save profile': 'Simpan profil', 'Joined': 'Diikuti', 'Local events': 'Acara lokal',
+  'Preferences': 'Pengaturan', 'Notifications': 'Notifikasi', 'On': 'Aktif', 'Off': 'Mati', 'Nearby location': 'Lokasi terdekat', 'Use your location for nearby events': 'Pakai lokasimu untuk acara terdekat', 'Event reminders': 'Pengingat acara', 'Get reminders before joined events': 'Ingatkan sebelum acara dimulai', 'Chat previews': 'Pratinjau obrolan', 'Show unread chat previews': 'Tampilkan pesan belum dibaca',
+  'Removed from saved events': 'Dihapus dari tersimpan', 'Saved to your list': 'Tersimpan', 'You left this event': 'Kamu keluar dari acara', 'You’re interested! Check-in details will follow.': 'Kamu ikut! Info kumpul menyusul.', 'This event is full': 'Acara sudah penuh',
+  'Event updated': 'Acara diperbarui', 'Your event is live': 'Acaramu sudah terbit', 'Event deleted': 'Acara dihapus', 'Profile updated': 'Profil diperbarui', 'Plan shared with the group': 'Rencana dibagikan', 'Join an event to open its group chat': 'Ikuti acara dulu untuk membuka obrolan', 'Join this event to open the group chat': 'Ikuti acara ini untuk membuka obrolan',
+  'Event details copied': 'Detail acara disalin', 'Could not share this event': 'Gagal membagikan acara',
+  'Leave {title}?': 'Keluar dari {title}?', 'Delete {title}? This cannot be undone.': 'Hapus {title}? Tidak bisa dibatalkan.', '{name} attached': '{name} dilampirkan',
+  'Storage is full. The latest photo was not saved.': 'Penyimpanan penuh. Foto terbaru tidak tersimpan.', 'Storage is full. The photo could not be saved.': 'Penyimpanan penuh. Foto tidak bisa disimpan.',
+  'You’re offline. Data is saved on this device; location suggestions are unavailable.': 'Kamu offline. Data tersimpan di perangkat ini; saran lokasi tidak tersedia.',
+}
+
+let language = 'en'
+export const setLanguage = (next) => { language = next }
+export const locale = () => (language === 'id' ? 'id-ID' : 'en-US')
+export function t(text, values = {}) {
+  const template = (language === 'id' && id[text]) || text
+  return template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match)
+}
