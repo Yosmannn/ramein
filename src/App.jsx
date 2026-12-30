@@ -28,6 +28,7 @@ import {
 import LocationInput from './LocationInput.jsx'
 import PhotoInput from './PhotoInput.jsx'
 import { locale, setLanguage, t } from './i18n.js'
+import { monitoringEnabled, track } from './monitoring.js'
 import '../styles.css'
 
 const EventMap = lazy(() => import('./EventMap.jsx'))
@@ -212,7 +213,9 @@ function App() {
   const toastTimer = useRef()
 
   const persist = (key, value) => {
-    if (!store(key, value)) showToast(t('Storage is full. The latest change was not saved.'))
+    if (store(key, value)) return
+    track('storage_full', { key })
+    showToast(t('Storage is full. The latest change was not saved.'))
   }
   useEffect(() => persist('local-loop-events', events), [events])
   useEffect(() => persist('local-loop-saved', [...savedIds]), [savedIds])
@@ -326,6 +329,7 @@ function App() {
       showToast(t('You left this event'))
     } else {
       next.add(event.id)
+      track('event_joined', { category: event.category, starter: isStarter(event.id) })
       setLastChatEventId(event.id)
       setChatEventId(event.id)
       showToast(t('You’re interested! Check-in details will follow.'))
@@ -504,6 +508,7 @@ function App() {
     setSearch('')
     setArea('')
     goTo('discover')
+    track('event_created', { category, hasCoordinates: Boolean(lat && lng), hasPhoto: Boolean(data.get('photo')) })
     showToast(t('Your event is live'))
   }
 
@@ -731,7 +736,7 @@ function App() {
             <input name="name" type="text" maxLength={30} placeholder={t('Your name')} aria-label={t('Your name')} autoFocus required />
             <PhotoInput hint={t('If empty, the default photo is used.')} />
             <button className="welcome-start" type="submit">{t('Get started')}</button>
-            <small>{t('Your data stays on this device.')}</small>
+            <small>{t('Your data stays on this device.')}{monitoringEnabled && ` ${t('Only technical data (speed, errors, features used) is sent to New Relic.')}`}</small>
           </form>
         </div>
       )}

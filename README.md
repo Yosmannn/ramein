@@ -19,7 +19,7 @@ Aplikasi web untuk menemukan dan membuat acara komunitas di sekitar Jakarta.
 
 ## Teknologi
 
-React, Vite, Leaflet + OpenStreetMap, Photon (saran lokasi), localStorage, di-deploy di Vercel.
+React, Vite, Leaflet + OpenStreetMap, Photon (saran lokasi), localStorage, New Relic Browser (opsional), di-deploy di Vercel.
 
 ## Menjalankan di komputer
 
@@ -31,6 +31,16 @@ npm run dev
 ```
 
 Lalu buka http://localhost:5173.
+
+## Monitoring (opsional)
+
+Ramein bisa mengirim data kecepatan, error JavaScript, permintaan jaringan, dan pemakaian fitur ke New Relic Browser. Tanpa pengaturan, monitoring mati dan tidak ada yang dikirim.
+
+1. Buat aplikasi Browser bernama `Ramein` di New Relic dengan metode Copy/Paste.
+2. Isi variabel di `.env.example` (di komputer: salin menjadi `.env.local`; di Vercel: Settings > Environment Variables), lalu deploy ulang.
+3. Impor `monitoring/dashboard.json` di Dashboards > Import dashboard, setelah mengganti `0` pada `accountIds` dengan ID akunmu.
+
+Yang tidak dikirim: nama, foto, judul acara, isi obrolan, dan teks lokasi. Cookie, rekaman layar, dan jejak klik dimatikan.
 
 ## Batasan (masih prototype)
 

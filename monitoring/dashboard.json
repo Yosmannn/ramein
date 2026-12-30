@@ -1,0 +1,210 @@
+{
+  "name": "Ramein - Pengalaman Pengguna",
+  "description": "Kecepatan, error, dan pemakaian fitur Ramein",
+  "permissions": "PUBLIC_READ_WRITE",
+  "pages": [
+    {
+      "name": "Ringkasan",
+      "widgets": [
+        {
+          "title": "Kunjungan",
+          "layout": {
+            "column": 1,
+            "row": 1,
+            "width": 4,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.billboard"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT count(*) AS 'Halaman dibuka' FROM PageView WHERE appName = 'Ramein' SINCE 1 day ago COMPARE WITH 1 day ago"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Error JavaScript",
+          "layout": {
+            "column": 5,
+            "row": 1,
+            "width": 4,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.billboard"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT count(*) AS 'Error' FROM JavaScriptError WHERE appName = 'Ramein' SINCE 1 day ago COMPARE WITH 1 day ago"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Pencarian lokasi gagal",
+          "layout": {
+            "column": 9,
+            "row": 1,
+            "width": 4,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.billboard"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT count(*) AS 'Gagal' FROM PageAction WHERE appName = 'Ramein' AND actionName = 'location_search_failed' SINCE 1 day ago COMPARE WITH 1 day ago"
+              }
+            ]
+          }
+        },
+        {
+          "title": "LCP p75 (detik, target 2.5)",
+          "layout": {
+            "column": 1,
+            "row": 4,
+            "width": 6,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.line"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT percentile(largestContentfulPaint, 75) FROM PageViewTiming WHERE appName = 'Ramein' AND timingName = 'largestContentfulPaint' TIMESERIES SINCE 7 days ago"
+              }
+            ]
+          }
+        },
+        {
+          "title": "INP p75 (target 200 ms)",
+          "layout": {
+            "column": 7,
+            "row": 4,
+            "width": 6,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.line"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT percentile(interactionToNextPaint, 75) FROM PageViewTiming WHERE appName = 'Ramein' TIMESERIES SINCE 7 days ago"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Permintaan jaringan per host",
+          "layout": {
+            "column": 1,
+            "row": 7,
+            "width": 6,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT count(*), percentile(timeToSettle, 95), filter(count(*), WHERE httpResponseCode >= 400 OR httpResponseCode = 0) AS 'gagal' FROM AjaxRequest WHERE appName = 'Ramein' FACET hostname SINCE 1 day ago"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Penyebab pencarian lokasi gagal",
+          "layout": {
+            "column": 7,
+            "row": 7,
+            "width": 6,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.bar"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT count(*) FROM PageAction WHERE appName = 'Ramein' AND actionName = 'location_search_failed' FACET reason SINCE 7 days ago"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Fitur yang dipakai",
+          "layout": {
+            "column": 1,
+            "row": 10,
+            "width": 6,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.bar"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT count(*) FROM PageAction WHERE appName = 'Ramein' FACET actionName SINCE 7 days ago"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Error terbanyak",
+          "layout": {
+            "column": 7,
+            "row": 10,
+            "width": 6,
+            "height": 3
+          },
+          "visualization": {
+            "id": "viz.table"
+          },
+          "rawConfiguration": {
+            "nrqlQueries": [
+              {
+                "accountIds": [
+                  0
+                ],
+                "query": "SELECT count(*), latest(timestamp) FROM JavaScriptError WHERE appName = 'Ramein' FACET errorMessage SINCE 7 days ago"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
