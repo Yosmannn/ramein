@@ -77,9 +77,9 @@ function getCountdown(event) {
 }
 
 const defaultProfile = {
-  name: 'Alex Morgan',
-  username: 'alexm',
-  photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=96&q=80',
+  name: 'Tamu',
+  username: 'tamu',
+  photo: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23cbee66'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%23222'/%3E%3Cpath d='M6 40c0-18 28-18 28 0z' fill='%23222'/%3E%3C/svg%3E",
 }
 
 function readStored(key, fallback) {
@@ -170,6 +170,8 @@ function App() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [profile, setProfile] = useState(() => readStored('local-loop-profile', defaultProfile))
   const [profileEditing, setProfileEditing] = useState(false)
+  // layar sambutan hanya untuk pengunjung yang belum punya profil
+  const [welcome, setWelcome] = useState(() => !readStored('local-loop-profile', null))
   const [, setClockTick] = useState(0)
   const [lang, setLang] = useState(() => readStored('local-loop-lang', 'id'))
   setLanguage(lang)
@@ -417,6 +419,20 @@ function App() {
   }
   const goTo = (nextView) => { closePanels(); setView(nextView) }
 
+  const finishWelcome = (event) => {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const name = String(data.get('name') || '').trim() || defaultProfile.name
+    const next = { name, username: name.toLowerCase().replace(/[^a-z0-9]+/g, '') || defaultProfile.username, photo: data.get('photo') || defaultProfile.photo }
+    try {
+      localStorage.setItem('local-loop-profile', JSON.stringify(next))
+    } catch {
+      showToast(t('Storage is full. The photo could not be saved.'))
+    }
+    setProfile(next)
+    setWelcome(false)
+  }
+
   const saveProfile = (event) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -622,7 +638,7 @@ function App() {
             <form className="profile-form" onSubmit={saveProfile}>
               <label><span>{t('Name')}</span><input name="name" defaultValue={profile.name} maxLength={40} required /></label>
               <label><span>{t('Username')}</span><input name="username" defaultValue={profile.username} maxLength={24} required /></label>
-              <PhotoInput defaultValue={profile.photo.startsWith('data:') ? profile.photo : ''} hint={t('If empty, the default photo is used.')} />
+              <PhotoInput defaultValue={profile.photo !== defaultProfile.photo && profile.photo.startsWith('data:') ? profile.photo : ''} hint={t('If empty, the default photo is used.')} />
               <button type="submit">{t('Save profile')}</button>
             </form>
           )}
@@ -713,6 +729,20 @@ function App() {
       )}
 
       {toast && <div className="toast show" role="status">{toast}</div>}
+      {welcome && (
+        <div className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+          <form className="welcome-card" onSubmit={finishWelcome}>
+            <button className="lang-toggle" type="button" onClick={() => setLang(lang === 'id' ? 'en' : 'id')} aria-label="Ganti bahasa / Change language"><span className={lang === 'id' ? 'on' : ''}>ID</span><span className={lang === 'en' ? 'on' : ''}>EN</span></button>
+            <span className="welcome-emoji" aria-hidden="true">🎉</span>
+            <h2 id="welcome-title">{t('Welcome to Ramein')}</h2>
+            <p>{t('What should we call you?')}</p>
+            <input name="name" type="text" maxLength={30} placeholder={t('Your name')} aria-label={t('Your name')} autoFocus required />
+            <PhotoInput hint={t('If empty, the default photo is used.')} />
+            <button className="welcome-start" type="submit">{t('Get started')}</button>
+            <small>{t('Your data stays on this device.')}</small>
+          </form>
+        </div>
+      )}
     </div>
   )
 }
