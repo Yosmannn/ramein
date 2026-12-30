@@ -8,17 +8,22 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
   const [value, setValue] = useState(defaultValue)
   const [query, setQuery] = useState('')
   const [places, setPlaces] = useState([])
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     setPlaces([])
+    setFailed(false)
     if (query.trim().length < 3) return undefined
     const controller = new AbortController()
     // tunggu sebentar setelah berhenti mengetik, supaya tidak membebani server
+    let timeout
     const timer = setTimeout(async () => {
+      // server yang tidak menjawab dalam 8 detik dianggap gagal
+      timeout = setTimeout(() => { setFailed(true); controller.abort() }, 8000)
       try {
         const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=15&bbox=95,-11,141,6&lang=${locale() === 'id-ID' ? 'default' : 'en'}`
         const response = await fetch(url, { signal: controller.signal })
-        if (!response.ok) return
+        if (!response.ok) throw new Error(`Photon ${response.status}`)
         const data = await response.json()
         const found = new Map()
         data.features
@@ -29,11 +34,15 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
           })
         setPlaces([...found.values()].slice(0, 5))
       } catch {
-        // offline atau dibatalkan: pengguna tetap bisa mengetik manual
+        // dibatalkan karena pengguna masih mengetik bukan kegagalan; selain itu beri tahu pengguna
+        if (!controller.signal.aborted) setFailed(true)
+      } finally {
+        clearTimeout(timeout)
       }
     }, 400)
     return () => {
       clearTimeout(timer)
+      clearTimeout(timeout)
       controller.abort()
     }
   }, [query])
@@ -58,6 +67,7 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
           ))}
         </ul>
       )}
+      {failed && <small role="status">{t('Location suggestions are unavailable right now. You can type the place yourself.')}</small>}
       {places.length > 0 && <small>Data © OpenStreetMap contributors</small>}
     </div>
   )
