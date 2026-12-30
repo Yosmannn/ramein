@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import { locale, t } from './i18n.js'
+import { track } from './monitoring.js'
 import { findPlaces } from './places.js'
 
 // Saran lokasi muncul setelah 3 huruf: tempat bawaan dulu, lalu hasil Photon (data OpenStreetMap)
@@ -20,7 +21,7 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
     let timeout
     const timer = setTimeout(async () => {
       // server yang tidak menjawab dalam 8 detik dianggap gagal
-      timeout = setTimeout(() => { setFailed(true); controller.abort() }, 8000)
+      timeout = setTimeout(() => { setFailed(true); track('location_search_failed', { reason: 'timeout' }); controller.abort() }, 8000)
       try {
         const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=15&bbox=95,-11,141,6&lang=${locale() === 'id-ID' ? 'default' : 'en'}`
         const response = await fetch(url, { signal: controller.signal })
@@ -34,9 +35,12 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
             if (label && !found.has(label)) found.set(label, { label, coords: [geometry.coordinates[1], geometry.coordinates[0]] })
           })
         setPlaces([...found.values()].slice(0, 5))
-      } catch {
+      } catch (error) {
         // dibatalkan karena pengguna masih mengetik bukan kegagalan; selain itu beri tahu pengguna
-        if (!controller.signal.aborted) setFailed(true)
+        if (!controller.signal.aborted) {
+          setFailed(true)
+          track('location_search_failed', { reason: error.message.startsWith('Photon') ? 'http_error' : 'network' })
+        }
       } finally {
         clearTimeout(timeout)
       }
