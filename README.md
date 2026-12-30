@@ -40,6 +40,24 @@ Lalu buka http://localhost:5173.
 - Saran lokasi khusus Indonesia. Teks yang diketik di kolom lokasi dikirim ke server Photon.
 - Foto, peta, dan saran lokasi membutuhkan internet.
 
+## Case study: user testing round (December 2026)
+
+**Problem.** The prototype worked on the happy path, but had never been tested the way a real visitor would use it.
+
+**Investigation.** The main user journeys (join, create, edit, delete, search, save, chat, map) were run in a real browser at phone and desktop sizes, including edge cases such as full browser storage, events that had already ended, and blank input. The tests used stand-in photos, map tiles and location results.
+
+**Key fixes**
+
+| Issue | Fix |
+| --- | --- |
+| Sending a chat message with full browser storage crashed the app to a blank page | Storage writes are handled safely and the user sees a message |
+| On phones, the join button covered the event location | Card actions moved to their own row |
+| New events were hidden by active filters | Filters reset after publishing |
+| Finished events could still be joined | Events close two hours after they start |
+| An event in Surabaya was labelled "Nearby" | Distance is always calculated from coordinates |
+
+**Result.** 16 issues fixed. All 48 automated browser checks passed on the final version. Testing and fixes were done with AI assistance (Claude).
+
 ## Kredit
 
 - Peta dan data lokasi: © kontributor OpenStreetMap
