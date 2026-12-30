@@ -35,7 +35,7 @@ Lalu buka http://localhost:5173.
 ## Batasan (masih prototype)
 
 - Belum ada server atau akun. Semua data tersimpan di browser masing-masing, jadi acara dan obrolan tidak terlihat oleh orang lain.
-- Acara contoh, jumlah peserta, dan jarak bawaan adalah data tiruan.
+- Acara contoh dan jumlah peserta adalah data tiruan. Jarak dihitung garis lurus dari pusat Jakarta atau daerah yang dipilih.
 - Tombol Report hanya menampilkan pesan, dan lampiran obrolan hanya menyimpan nama file.
 - Saran lokasi khusus Indonesia. Teks yang diketik di kolom lokasi dikirim ke server Photon.
 - Foto, peta, dan saran lokasi membutuhkan internet.

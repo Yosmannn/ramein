@@ -5,9 +5,9 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
+  Check,
   CheckCheck,
   Compass,
-  Settings,
   WifiOff,
   Map,
   MapPin,
@@ -33,10 +33,10 @@ import '../styles.css'
 const EventMap = lazy(() => import('./EventMap.jsx'))
 
 const starterEvents = [
-  { id: 1, title: 'Golden hour walk at GBK', category: 'Outdoors', time: 'Today, 6:30 PM', location: 'Gelora Bung Karno, Senayan', distance: '0.8 mi', attendees: 8, lat: -6.2186, lng: 106.8019, capacity: 10, image: 'https://images.unsplash.com/photo-1758613171826-94fe6df8fd44?auto=format&fit=crop&w=800&q=75' },
-  { id: 2, title: 'Easy yoga in the park', category: 'Fitness', time: 'Tomorrow, 8:00 AM', location: 'Taman Suropati, Menteng', distance: '1.2 mi', attendees: 12, lat: -6.1995, lng: 106.8326, capacity: 20, image: 'https://images.unsplash.com/photo-1758274535230-3641d0632878?auto=format&fit=crop&w=800&q=75' },
-  { id: 3, title: 'Clay & coffee: beginner pottery', category: 'Arts', time: 'Sat, 11:00 AM', location: 'Clay studio, Kemang', distance: '1.6 mi', attendees: 6, lat: -6.2607, lng: 106.8143, capacity: 8, image: 'https://images.unsplash.com/photo-1764507768797-5b7de6eedcb7?auto=format&fit=crop&w=800&q=75' },
-  { id: 4, title: 'Saturday night street food market', category: 'Food', time: 'Sat, 5:00 PM', location: 'Blok M, Jakarta Selatan', distance: '0.5 mi', attendees: 24, lat: -6.2444, lng: 106.7991, capacity: 30, image: 'https://images.unsplash.com/photo-1552538962-40822613a09d?auto=format&fit=crop&w=800&q=75' },
+  { id: 1, title: 'Golden hour walk at GBK', category: 'Outdoors', time: 'Today, 6:30 PM', location: 'Gelora Bung Karno, Senayan', attendees: 8, lat: -6.2186, lng: 106.8019, capacity: 10, image: 'https://images.unsplash.com/photo-1758613171826-94fe6df8fd44?auto=format&fit=crop&w=800&q=75' },
+  { id: 2, title: 'Easy yoga in the park', category: 'Fitness', time: 'Tomorrow, 8:00 AM', location: 'Taman Suropati, Menteng', attendees: 12, lat: -6.1995, lng: 106.8326, capacity: 20, image: 'https://images.unsplash.com/photo-1758274535230-3641d0632878?auto=format&fit=crop&w=800&q=75' },
+  { id: 3, title: 'Clay & coffee: beginner pottery', category: 'Arts', time: 'Sat, 11:00 AM', location: 'Clay studio, Kemang', attendees: 6, lat: -6.2607, lng: 106.8143, capacity: 8, image: 'https://images.unsplash.com/photo-1764507768797-5b7de6eedcb7?auto=format&fit=crop&w=800&q=75' },
+  { id: 4, title: 'Saturday night street food market', category: 'Food', time: 'Sat, 5:00 PM', location: 'Blok M, Jakarta Selatan', attendees: 24, lat: -6.2444, lng: 106.7991, capacity: 30, image: 'https://images.unsplash.com/photo-1552538962-40822613a09d?auto=format&fit=crop&w=800&q=75' },
 ]
 
 // Pesan contoh hanya untuk 4 event bawaan (id 1-4)
@@ -47,6 +47,8 @@ const seedMessages = {
   4: { author: 'Sam', text: 'Let’s meet near the east side first.' },
 }
 const isStarter = (id) => id <= 4
+// semua acara selain acara bawaan dibuat oleh pengguna ini
+const isHost = (id) => !isStarter(id)
 
 // Gambar bawaan per kategori, dipakai kalau tidak ada foto yang diupload
 const genericImage = 'https://images.unsplash.com/photo-1681641092941-b1acee507ee0?auto=format&fit=crop&w=800&q=75'
@@ -58,7 +60,7 @@ const categoryImage = (category) => starterEvents.find((event) => event.category
 function formatSentAt(at) {
   if (!at) return ''
   const sent = new Date(at)
-  const clock = sent.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const clock = sent.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
   if (sent.toDateString() === new Date().toDateString()) return clock
   return `${sent.toLocaleDateString(locale(), { month: 'short', day: 'numeric' })}, ${clock}`
 }
@@ -82,6 +84,16 @@ const defaultProfile = {
   photo: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23cbee66'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%23222'/%3E%3Cpath d='M6 40c0-18 28-18 28 0z' fill='%23222'/%3E%3C/svg%3E",
 }
 
+// Menyimpan tanpa membuat aplikasi mati kalau penyimpanan browser penuh atau diblokir
+function store(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
+}
+
 function readStored(key, fallback) {
   try {
     const value = localStorage.getItem(key)
@@ -93,11 +105,6 @@ function readStored(key, fallback) {
 
 // Label waktu dihitung dari tanggal event, bukan selalu "Today"
 const localTime = (label, clock) => (locale() === 'id-ID' ? label.replace(/\d{1,2}[:.]\d{2}\s*[AP]M/i, clock.replace(':', '.')) : label)
-const formatDistance = (distance) => {
-  if (locale() !== 'id-ID') return distance
-  const miles = parseFloat(distance)
-  return Number.isNaN(miles) ? t(distance) : `${(miles * 1.609).toFixed(1).replace('.', ',')} km`
-}
 
 // pusat perkiraan tiap daerah; acara dalam radius 3 km dianggap "di sekitar" daerah itu
 const areas = { Senayan: [-6.2241, 106.8044], Menteng: [-6.1964, 106.8324], Kemang: [-6.2607, 106.8143], 'Blok M': [-6.2444, 106.7991], 'Kelapa Gading': [-6.1607, 106.9056], Grogol: [-6.1623, 106.7896] }
@@ -113,7 +120,10 @@ function getTimeLabel(event) {
   const [hour, minute] = getClock(event).split(':').map(Number)
   const clock = new Date(2000, 0, 1, hour, minute).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
   const date = new Date(`${event.date}T00:00`)
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
   if (date.toDateString() === new Date().toDateString()) return `${t('Today')}, ${clock}`
+  if (date.toDateString() === tomorrow.toDateString()) return `${t('Tomorrow')}, ${clock}`
   return `${date.toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' })}, ${clock}`
 }
 
@@ -138,8 +148,8 @@ function getStart(event) {
   return start
 }
 
-// Event dianggap lewat kalau harinya sudah berlalu
-const isPast = (event) => getStart(event) < new Date().setHours(0, 0, 0, 0)
+// Event dianggap selesai 2 jam setelah mulai (sama dengan batas label "Sedang berlangsung")
+const isPast = (event) => getStart(event) < Date.now() - 2 * 60 * 60 * 1000
 const todayValue = () => new Date().toLocaleDateString('en-CA')
 
 function App() {
@@ -152,7 +162,8 @@ function App() {
   const [area, setArea] = useState('')
   const [sortBy, setSortBy] = useState('soon')
   const origin = areas[area] || cityCenter
-  const distanceLabel = (event) => ((area || sortBy === 'near') && event.lat ? `${getKm(event, origin).toFixed(1).replace('.', locale() === 'id-ID' ? ',' : '.')} km` : formatDistance(event.distance))
+  // jarak selalu dihitung dari koordinat; acara tanpa koordinat tidak menampilkan jarak
+  const distanceLabel = (event) => (event.lat ? ` · ${getKm(event, origin).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km` : '')
   const [view, setView] = useState('discover')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -163,8 +174,11 @@ function App() {
     return storedLastChat !== null && joined.includes(storedLastChat) ? storedLastChat : (joined[0] || null)
   })
   const [chatListOpen, setChatListOpen] = useState(false)
-  const [chatText, setChatText] = useState('')
-  const [attachmentName, setAttachmentName] = useState('')
+  // draf disimpan per acara supaya tidak terbawa ke obrolan lain
+  const [drafts, setDrafts] = useState({})
+  const chatText = drafts[chatEventId] || ''
+  const setChatText = (text) => setDrafts((current) => ({ ...current, [chatEventId]: text }))
+  const chatScroll = useRef(null)
   const [receiptMessageIndex, setReceiptMessageIndex] = useState(null)
   const [detailEventId, setDetailEventId] = useState(null)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -176,7 +190,7 @@ function App() {
   const [lang, setLang] = useState(() => readStored('local-loop-lang', 'id'))
   setLanguage(lang)
   useEffect(() => {
-    localStorage.setItem('local-loop-lang', JSON.stringify(lang))
+    store('local-loop-lang', lang)
     document.documentElement.lang = lang
   }, [lang])
   const [mapOpen, setMapOpen] = useState(false)
@@ -192,64 +206,30 @@ function App() {
     return () => window.clearInterval(timer)
   }, [])
   const [planVotes, setPlanVotes] = useState(() => readStored('local-loop-votes', {}))
-  const [typingVisible, setTypingVisible] = useState(false)
   const [unreadChats, setUnreadChats] = useState(0)
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine)
-  const [preferencesOpen, setPreferencesOpen] = useState(false)
-  const [preferences, setPreferences] = useState(() => readStored('local-loop-preferences', {
-    location: true,
-    reminders: true,
-    chatPreview: true,
-  }))
   const [toast, setToast] = useState('')
   const toastTimer = useRef()
-  const [scrollIndicator, setScrollIndicator] = useState({ visible: false, top: 76 })
 
+  const persist = (key, value) => {
+    if (!store(key, value)) showToast(t('Storage is full. The latest change was not saved.'))
+  }
+  useEffect(() => persist('local-loop-events', events), [events])
+  useEffect(() => persist('local-loop-saved', [...savedIds]), [savedIds])
+  useEffect(() => persist('local-loop-going', [...goingIds]), [goingIds])
   useEffect(() => {
-    try {
-      localStorage.setItem('local-loop-events', JSON.stringify(events))
-    } catch {
-      showToast(t('Storage is full. The latest photo was not saved.'))
-    }
-  }, [events])
-  useEffect(() => localStorage.setItem('local-loop-saved', JSON.stringify([...savedIds])), [savedIds])
-  useEffect(() => localStorage.setItem('local-loop-going', JSON.stringify([...goingIds])), [goingIds])
-  useEffect(() => {
-    if (lastChatEventId !== null) localStorage.setItem('local-loop-last-chat', JSON.stringify(lastChatEventId))
+    if (lastChatEventId !== null) persist('local-loop-last-chat', lastChatEventId)
   }, [lastChatEventId])
-  useEffect(() => localStorage.setItem('local-loop-chats', JSON.stringify(chatMessages)), [chatMessages])
-  useEffect(() => localStorage.setItem('local-loop-votes', JSON.stringify(planVotes)), [planVotes])
-  useEffect(() => localStorage.setItem('local-loop-preferences', JSON.stringify(preferences)), [preferences])
+  useEffect(() => persist('local-loop-chats', chatMessages), [chatMessages])
+  useEffect(() => persist('local-loop-votes', planVotes), [planVotes])
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [view])
 
   useEffect(() => {
-    let hideTimer
-    const updateScrollIndicator = () => {
-      const scrollTop = window.scrollY || document.documentElement.scrollTop
-      const scrollRange = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
-      const progress = Math.min(Math.max(scrollTop / scrollRange, 0), 1)
-      const top = 84 + progress * Math.max(window.innerHeight - 156, 1)
-      setScrollIndicator({ visible: scrollRange > 20, top })
-      window.clearTimeout(hideTimer)
-      hideTimer = window.setTimeout(() => setScrollIndicator((current) => ({ ...current, visible: false })), 650)
-    }
-    updateScrollIndicator()
-    window.addEventListener('scroll', updateScrollIndicator, { passive: true })
-    window.addEventListener('resize', updateScrollIndicator)
-    return () => {
-      window.removeEventListener('scroll', updateScrollIndicator)
-      window.removeEventListener('resize', updateScrollIndicator)
-      window.clearTimeout(hideTimer)
-    }
-  }, [])
-
-  useEffect(() => {
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') {
         setProfileOpen(false)
-        setPreferencesOpen(false)
         setSheetOpen(false)
         setEditingId(null)
         setChatListOpen(false)
@@ -269,6 +249,10 @@ function App() {
       window.removeEventListener('offline', updateConnection)
     }
   }, [])
+
+  useEffect(() => {
+    if (!profileOpen) setProfileEditing(false)
+  }, [profileOpen])
 
   const showToast = (message) => {
     setToast(message)
@@ -292,10 +276,19 @@ function App() {
     return getStart(a) - getStart(b)
   })
 
+  const hasSaved = events.some((event) => savedIds.has(event.id) && !isPast(event))
+
   const activeChatEvent = events.find((event) => event.id === chatEventId)
 
   // Pesan contoh selalu di atas, lalu pesan yang tersimpan
   const getMessages = (id) => [...(seedMessages[id] ? [seedMessages[id]] : []), ...(chatMessages[id] || [])]
+
+  const authorName = (message) => (message.mine ? t('You') : message.author)
+  const messageText = (message) => message.attachment || message.text
+  const messageCount = chatEventId === null ? 0 : getMessages(chatEventId).length
+  useEffect(() => {
+    if (chatScroll.current) chatScroll.current.scrollTop = chatScroll.current.scrollHeight
+  }, [chatEventId, messageCount])
 
   const toggleSaved = (id) => {
     setSavedIds((current) => {
@@ -315,6 +308,10 @@ function App() {
     const isGoing = goingIds.has(event.id)
     if (isGoing && !window.confirm(t('Leave {title}?', { title: event.title }))) return
 
+    if (!isGoing && isPast(event)) {
+      showToast(t('This event has ended'))
+      return
+    }
     if (!isGoing && event.capacity && event.attendees >= event.capacity) {
       showToast(t('This event is full'))
       return
@@ -339,7 +336,7 @@ function App() {
   // Jumlah peserta = angka awal + kamu (kalau ikut)
 
   const shareEvent = async (event) => {
-    const text = `${event.title} - ${getTimeLabel(event)} at ${event.location}`
+    const text = `${event.title} - ${getTimeLabel(event)} ${t('at')} ${event.location}`
     try {
       if (navigator.share) await navigator.share({ title: event.title, text })
       else {
@@ -353,9 +350,6 @@ function App() {
 
   const updateChatText = (event) => {
     setChatText(event.target.value)
-    setTypingVisible(Boolean(event.target.value.trim()))
-    window.clearTimeout(updateChatText.timeout)
-    updateChatText.timeout = window.setTimeout(() => setTypingVisible(false), 1800)
   }
 
   const sendMessage = (event) => {
@@ -373,20 +367,19 @@ function App() {
       }],
     }))
     setChatText('')
-    setTypingVisible(false)
     setReceiptMessageIndex(getMessages(chatEventId).length)
   }
 
   const attachFile = (event) => {
     const file = event.target.files?.[0]
     if (!file || chatEventId === null) return
-    setAttachmentName(file.name)
     setChatMessages((current) => ({
       ...current,
       [chatEventId]: [...(current[chatEventId] || []), {
-        author: 'You', at: Date.now(), text: `Attached ${file.name}`, attachment: file.name, mine: true, receipt: 'read', readBy: ['Maya', 'Leo'],
+        author: 'You', at: Date.now(), text: file.name, attachment: file.name, mine: true, receipt: 'read', readBy: ['Maya', 'Leo'],
       }],
     }))
+    event.target.value = '' // supaya file yang sama bisa dipilih lagi
     showToast(t('{name} attached', { name: file.name }))
   }
 
@@ -396,7 +389,7 @@ function App() {
       ...current,
       [chatEventId]: [...(current[chatEventId] || []), {
         author: 'You', at: Date.now(),
-        text: 'Planning update: meet at the main entrance, then decide the next stop together.',
+        text: t('Planning update: meet at the main entrance, then decide the next stop together.'),
         mine: true,
         receipt: 'read',
         readBy: ['Maya', 'Leo'],
@@ -411,7 +404,6 @@ function App() {
   const closePanels = () => {
     setMapOpen(false)
     setProfileOpen(false)
-    setPreferencesOpen(false)
     setChatListOpen(false)
     setChatEventId(null)
     setDetailEventId(null)
@@ -424,9 +416,7 @@ function App() {
     const data = new FormData(event.currentTarget)
     const name = String(data.get('name') || '').trim() || defaultProfile.name
     const next = { name, username: name.toLowerCase().replace(/[^a-z0-9]+/g, '') || defaultProfile.username, photo: data.get('photo') || defaultProfile.photo }
-    try {
-      localStorage.setItem('local-loop-profile', JSON.stringify(next))
-    } catch {
+    if (!store('local-loop-profile', next)) {
       showToast(t('Storage is full. The photo could not be saved.'))
     }
     setProfile(next)
@@ -441,9 +431,7 @@ function App() {
       username: data.get('username').trim().replace(/^@+/, '') || defaultProfile.username,
       photo: data.get('photo') || defaultProfile.photo,
     }
-    try {
-      localStorage.setItem('local-loop-profile', JSON.stringify(next))
-    } catch {
+    if (!store('local-loop-profile', next)) {
       showToast(t('Storage is full. The photo could not be saved.'))
       return
     }
@@ -472,13 +460,23 @@ function App() {
   const createEvent = (event) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    const title = data.get('title')
+    const form = event.currentTarget
+    const title = data.get('title').trim()
     const category = data.get('category')
-    const location = data.get('location')
+    const location = data.get('location').trim()
     const time = data.get('time')
     const date = data.get('date')
     const capacity = Number(data.get('capacity') || 12)
     const description = data.get('description')
+    const reject = (field, message) => {
+      form.elements[field].setCustomValidity(message)
+      form.elements[field].reportValidity()
+    }
+    if (!title) return reject('title', t('Please fill this in.'))
+    if (!location) return reject('location', t('Please fill this in.'))
+    // jam yang sudah lewat ditolak, kecuali saat mengubah acara tanpa mengganti jadwalnya
+    const scheduleChanged = !editingEvent || editingEvent.date !== date || getClock(editingEvent) !== time
+    if (scheduleChanged && new Date(`${date}T${time}`) < Date.now()) return reject('time', t('That time has already passed.'))
     const image = data.get('photo') || categoryImage(category)
     const lat = Number(data.get('lat')) || null
     const lng = Number(data.get('lng')) || null
@@ -496,13 +494,16 @@ function App() {
     const id = Date.now()
     setGoingIds((current) => new Set(current).add(id))
     setEvents((current) => [{
-      id, title, category, location, distance: 'Nearby', attendees: 0, capacity, description,
+      id, title, category, location, attendees: 0, capacity, description,
       date: date || '', clock: time, time: `Today, ${timeLabel}`,
       image, lat, lng,
     }, ...current])
-    event.currentTarget.reset()
     setSheetOpen(false)
-    setView('discover')
+    // bersihkan filter supaya acara baru pasti terlihat
+    setFilter('All')
+    setSearch('')
+    setArea('')
+    goTo('discover')
     showToast(t('Your event is live'))
   }
 
@@ -510,12 +511,12 @@ function App() {
     <div className="app-shell">
       <header className="topbar">
         <button className="brand" type="button" onClick={() => goTo('discover')}><span className="brand-mark"><Radar /></span><span>Ramein</span></button>
-        <nav className="main-nav" aria-label="Primary navigation">
+        <nav className="main-nav" aria-label={t('Primary navigation')}>
           <button className={`nav-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => setView('discover')}><Compass /><span>{t('Discover')}</span></button>
           <button className={`nav-tab ${view === 'saved' ? 'active' : ''}`} type="button" onClick={() => setView('saved')}><Bookmark /><span>{t('Saved')}</span></button>
         </nav>
         <button className="lang-toggle" type="button" onClick={() => setLang(lang === 'id' ? 'en' : 'id')} aria-label="Ganti bahasa / Change language"><span className={lang === 'id' ? 'on' : ''}>ID</span><span className={lang === 'en' ? 'on' : ''}>EN</span></button>
-        <button className="profile-button" type="button" aria-label="Open profile" onClick={() => setProfileOpen((open) => !open)}><img src={profile.photo} alt="Profile" /></button>
+        <button className="profile-button" type="button" aria-label={t('Open profile')} onClick={() => setProfileOpen((open) => !open)}><img src={profile.photo} alt="Profile" /></button>
       </header>
 
       <main>
@@ -529,10 +530,10 @@ function App() {
 
         <label className="search-box">
           <Search />
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Search events or places')} aria-label="Search events" />
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Search events or places')} aria-label={t('Search events')} />
         </label>
 
-        <section className="filter-row" aria-label="Event filters">
+        <section className="filter-row" aria-label={t('Event filters')}>
           {['All', 'Today', 'Outdoors', 'Fitness', 'Arts', 'Food', 'Social'].map((item) => (
             <button key={item} className={`filter-chip ${filter === item ? 'active' : ''}`} type="button" onClick={() => setFilter(item)}>{t(item)}</button>
           ))}
@@ -550,21 +551,21 @@ function App() {
                 }}>
                   <div className="event-image"><img src={event.image} alt={event.title} /><span className="category-tag" data-category={event.category}>{t(event.category)}</span></div>
                   <div className="event-body">
-                    <div><p className="event-time">{getTimeLabel(event)}</p><div className="event-badges">{getCountdown(event) && <span className="badge-soon">{getCountdown(event)}</span>}{event.capacity && countAttendees(event) >= event.capacity ? <span className="badge-full">{t('Full')}</span> : event.capacity && countAttendees(event) >= event.capacity * 0.8 && <span className="badge-full">{t('Almost full')}</span>}</div><h2>{event.title}</h2><div className="event-location"><MapPin /><span>{event.location} · {distanceLabel(event)}</span></div></div>
+                    <div><p className="event-time">{getTimeLabel(event)}</p><div className="event-badges">{getCountdown(event) && <span className="badge-soon">{getCountdown(event)}</span>}{event.capacity && countAttendees(event) >= event.capacity ? <span className="badge-full">{t('Full')}</span> : event.capacity && countAttendees(event) >= event.capacity * 0.8 && <span className="badge-full">{t('Almost full')}</span>}</div><h2><button className="event-title" type="button" onClick={() => setDetailEventId(event.id)}>{event.title}</button></h2><div className="event-location"><MapPin /><span>{event.location}{distanceLabel(event)}</span></div></div>
                     <div className="card-actions">
                       <div className="card-icon-actions">
-                        <button className={`icon-button ${saved ? 'saved' : ''}`} type="button" onClick={() => toggleSaved(event.id)} aria-label={saved ? 'Unsave event' : 'Save event'}><Bookmark /></button>
-                        {going && <button className="icon-button chat-event-button" type="button" onClick={() => { setLastChatEventId(event.id); setChatEventId((current) => current === event.id ? null : event.id) }} aria-label="Open event chat"><MessageCircle /></button>}
+                        <button className={`icon-button ${saved ? 'saved' : ''}`} type="button" onClick={() => toggleSaved(event.id)} aria-label={t(saved ? 'Unsave event' : 'Save event')}><Bookmark /></button>
+                        {going && <button className="icon-button chat-event-button" type="button" onClick={() => { setLastChatEventId(event.id); setChatEventId((current) => current === event.id ? null : event.id) }} aria-label={t('Open event chat')}><MessageCircle /></button>}
                       </div>
-                      <button className={`going-button ${going ? 'going' : ''}`} type="button" onClick={() => toggleGoing(event)}>{going ? t('Leave') : t('Join in!')}</button>
+                      {isHost(event.id) && going ? <span className="host-label">{t('Your event')}</span> : <button className={`going-button ${going ? 'going' : ''}`} type="button" onClick={() => toggleGoing(event)}>{going ? t('Leave') : t('Join in!')}</button>}
                     </div>
                   </div>
                 </article>
               )
-            }) : <div className="empty-state"><h2>{t(view === 'saved' ? 'No saved events yet' : 'No events here yet')}</h2><p>{view === 'saved' ? t('Save an event to keep it here for later.') : search.trim() ? t('Nothing matches "{q}". Try another word or filter.', { q: search.trim() }) : t('Try another filter or save an event to find it later.')}</p></div>}
+            }) : <div className="empty-state"><h2>{t(view !== 'saved' ? 'No events here yet' : hasSaved ? 'No saved events match' : 'No saved events yet')}</h2><p>{view === 'saved' && !hasSaved ? t('Save an event to keep it here for later.') : search.trim() ? t('Nothing matches "{q}". Try another word or filter.', { q: search.trim() }) : t('Try another filter.')}</p></div>}
           </div>
 
-          <aside className={`map-panel ${mapOpen ? 'open' : ''}`} aria-label="Map view">
+          <aside className={`map-panel ${mapOpen ? 'open' : ''}`} aria-label={t('Map view')}>
             <div className="map-toolbar"><span><Map /> {t('Map view')}</span></div>
             <div className="map-canvas">
               {(wideScreen || mapOpen) && (
@@ -578,10 +579,10 @@ function App() {
         </section>
       </main>
 
-      <nav className="bottom-nav" aria-label="Mobile navigation">
+      <nav className="bottom-nav" aria-label={t('Mobile navigation')}>
         <button className={`bottom-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => goTo('discover')}><Compass /><span>{t('Explore')}</span></button>
         <button className={`bottom-tab ${view === 'saved' ? 'active' : ''}`} type="button" onClick={() => goTo('saved')}><Bookmark /><span>{t('Saved')}</span></button>
-        <button className="bottom-create" type="button" aria-label="Create event" onClick={openCreate}><Plus /></button>
+        <button className="bottom-create" type="button" aria-label={t('Create event')} onClick={openCreate}><Plus /></button>
         <button className="bottom-tab chat-bottom-tab" type="button" onClick={() => {
           setUnreadChats(0)
           if (chatEventId !== null || chatListOpen) { closePanels(); return }
@@ -595,14 +596,14 @@ function App() {
       </nav>
 
       {chatListOpen && (
-        <aside className="profile-panel" aria-label="Your chats">
-          <div className="profile-header"><div><span className="profile-kicker">{t('Group chats')}</span><h2>{t('Your chats')}</h2></div><button type="button" onClick={() => setChatListOpen(false)} aria-label="Close chat list"><X /></button></div>
+        <aside className="profile-panel" aria-label={t('Your chats')}>
+          <div className="profile-header"><div><span className="profile-kicker">{t('Group chats')}</span><h2>{t('Your chats')}</h2></div><button type="button" onClick={() => setChatListOpen(false)} aria-label={t('Close chat list')}><X /></button></div>
           {events.filter((e) => goingIds.has(e.id)).map((e) => (
             <button className="chat-item" type="button" key={e.id} onClick={() => { setChatListOpen(false); setReceiptMessageIndex(null); setLastChatEventId(e.id); setChatEventId(e.id) }}>
               <img src={e.image} alt="" />
               <span className="chat-item-text">
                 <strong>{e.title}</strong>
-                <span>{getMessages(e.id).at(-1) ? `${getMessages(e.id).at(-1).author}: ${getMessages(e.id).at(-1).text}` : t('No messages yet. Say hi!')}</span>
+                <span>{getMessages(e.id).at(-1) ? `${authorName(getMessages(e.id).at(-1))}: ${messageText(getMessages(e.id).at(-1))}` : t('No messages yet. Say hi!')}</span>
                 <small>{getTimeLabel(e)} · {countAttendees(e)} {t('people')}</small>
               </span>
               <ChevronRight />
@@ -614,8 +615,8 @@ function App() {
       {sheetOpen && (
         <div className="sheet-backdrop open" onMouseDown={(event) => event.target === event.currentTarget && closeSheet()}>
           <section className="event-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-            <div className="sheet-grip" /><div className="sheet-header"><h2 id="sheet-title">{t(editingEvent ? 'Edit event' : 'Create an event')}</h2><button type="button" onClick={closeSheet} aria-label="Close"><X /></button></div>
-            <form key={editingId ?? 'new'} onSubmit={createEvent}>
+            <div className="sheet-grip" /><div className="sheet-header"><h2 id="sheet-title">{t(editingEvent ? 'Edit event' : 'Create an event')}</h2><button type="button" onClick={closeSheet} aria-label={t('Close')}><X /></button></div>
+            <form key={editingId ?? 'new'} onSubmit={createEvent} onInput={(event) => [...event.currentTarget.elements].forEach((field) => field.setCustomValidity(''))}>
               <label><span>{t('Event name')}</span><input name="title" defaultValue={editingEvent?.title} type="text" placeholder={t('e.g. Evening neighborhood walk')} required /></label>
               <div className="form-row"><label><span>{t('Category')}</span><select name="category" defaultValue={editingEvent?.category}>{['Outdoors', 'Fitness', 'Arts', 'Food', 'Social'].map((item) => <option key={item} value={item}>{t(item)}</option>)}</select></label><label><span>{t('Time')}</span><input name="time" type="time" defaultValue={editingEvent ? getClock(editingEvent) : '18:30'} required /></label></div>
               <div className="form-row"><label><span>{t('Date')}</span><input name="date" type="date" onClick={(event) => event.currentTarget.showPicker?.()} onKeyDown={(event) => { if (!['Tab', 'Enter', 'Escape'].includes(event.key)) { event.preventDefault(); event.currentTarget.showPicker?.() } }} min={todayValue()} defaultValue={editingEvent?.date} required /></label><label><span>{t('Capacity')}</span><input name="capacity" type="number" min="2" max="100" defaultValue={editingEvent?.capacity || 12} required /></label></div>
@@ -630,9 +631,9 @@ function App() {
 
       {profileOpen && (
         <>
-        <button className="profile-backdrop" type="button" aria-label="Close profile" onClick={() => { setProfileOpen(false); setPreferencesOpen(false) }} />
-        <aside className="profile-panel" aria-label="Profile settings">
-          <div className="profile-header"><div><span className="profile-kicker">{t('Account')}</span><h2>{t('Your profile')}</h2></div><button type="button" onClick={() => { setProfileOpen(false); setPreferencesOpen(false) }} aria-label="Close profile"><X /></button></div>
+        <button className="profile-backdrop" type="button" aria-label={t('Close profile')} onClick={() => setProfileOpen(false)} />
+        <aside className="profile-panel" aria-label={t('Profile settings')}>
+          <div className="profile-header"><div><span className="profile-kicker">{t('Account')}</span><h2>{t('Your profile')}</h2></div><button type="button" onClick={() => setProfileOpen(false)} aria-label={t('Close profile')}><X /></button></div>
           <div className="profile-user"><img src={profile.photo} alt="Profile" /><div><strong>{profile.name}</strong><span>@{profile.username}</span></div><button type="button" className="profile-edit" onClick={() => setProfileEditing((editing) => !editing)}><Pencil /> {t('Edit')}</button></div>
           {profileEditing && (
             <form className="profile-form" onSubmit={saveProfile}>
@@ -643,16 +644,6 @@ function App() {
             </form>
           )}
           <div className="profile-stats"><div><strong>{goingIds.size}</strong><span>{t('Joined')}</span></div><div><strong>{savedIds.size}</strong><span>{t('Saved')}</span></div><div><strong>{events.length}</strong><span>{t('Local events')}</span></div></div>
-          <button className="profile-row" type="button" onClick={() => setPreferencesOpen((open) => !open)} aria-expanded={preferencesOpen}><Settings /><span>{t('Preferences')}</span></button>
-          <button className="profile-row" type="button" onClick={() => setPreferences((current) => ({ ...current, reminders: !current.reminders }))}><span>{t('Notifications')}</span><strong>{t(preferences.reminders ? 'On' : 'Off')}</strong></button>
-          {preferencesOpen && (
-            <section className="preferences-sheet" aria-label="Preferences">
-              <div className="preferences-heading"><strong>{t('Preferences')}</strong><button type="button" onClick={() => setPreferencesOpen(false)} aria-label="Close preferences"><X /></button></div>
-              <label className="preference-row"><span><strong>{t('Nearby location')}</strong><small>{t('Use your location for nearby events')}</small></span><input type="checkbox" checked={preferences.location} onChange={(event) => setPreferences((current) => ({ ...current, location: event.target.checked }))} /></label>
-              <label className="preference-row"><span><strong>{t('Event reminders')}</strong><small>{t('Get reminders before joined events')}</small></span><input type="checkbox" checked={preferences.reminders} onChange={(event) => setPreferences((current) => ({ ...current, reminders: event.target.checked }))} /></label>
-              <label className="preference-row"><span><strong>{t('Chat previews')}</strong><small>{t('Show unread chat previews')}</small></span><input type="checkbox" checked={preferences.chatPreview} onChange={(event) => setPreferences((current) => ({ ...current, chatPreview: event.target.checked }))} /></label>
-            </section>
-          )}
         </aside>
         </>
       )}
@@ -662,20 +653,20 @@ function App() {
         if (!detailEvent) return null
         const detailGoing = goingIds.has(detailEvent.id)
         return (
-          <aside className="event-detail-panel" aria-label="Event details">
-            <button className="detail-close" type="button" onClick={() => setDetailEventId(null)} aria-label="Close event details"><X /></button>
+          <aside className="event-detail-panel" aria-label={t('Event details')}>
+            <button className="detail-close" type="button" onClick={() => setDetailEventId(null)} aria-label={t('Close event details')}><X /></button>
             <img className="detail-image" src={detailEvent.image} alt={detailEvent.title} />
             <div className="detail-content">
               <span className="detail-category">{t(detailEvent.category)}</span>
               <h2>{detailEvent.title}</h2>
               <div className="detail-meta"><CalendarDays /><span>{getTimeLabel(detailEvent)}</span></div>
-              <div className="detail-meta"><MapPin /><span>{detailEvent.location} · {distanceLabel(detailEvent)}</span></div>
+              <div className="detail-meta"><MapPin /><span>{detailEvent.location}{distanceLabel(detailEvent)}{detailEvent.lat ? ` ${t('from {place}', { place: area || t('central Jakarta') })}` : ''}</span></div>
               <p className="detail-description">{detailEvent.description || t('Meet neighbors for an easy group activity. Plans and updates will be shared in the event chat.')}</p>
-              <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(detailEvent.id) ? 'M' : 'Y'}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(detailEvent.id) ? 'Maya' : t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
-              <div className="detail-attendees"><strong>{countAttendees(detailEvent)}{detailEvent.capacity ? ` / ${detailEvent.capacity}` : ''} {t('people')}</strong><div className="detail-faces"><span>M</span><span>L</span><span>J</span></div></div>
+              <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(detailEvent.id) ? 'M' : [...profile.name][0].toUpperCase()}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(detailEvent.id) ? 'Maya' : t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
+              <div className="detail-attendees"><strong>{countAttendees(detailEvent)}{detailEvent.capacity ? ` / ${detailEvent.capacity}` : ''} {t('people')}</strong><div className="detail-faces">{isStarter(detailEvent.id) ? <><span>M</span><span>L</span><span>J</span></> : detailGoing && <span>{[...profile.name][0].toUpperCase()}</span>}</div></div>
               <div className="detail-actions">
                 <button className="detail-chat" type="button" onClick={() => detailGoing ? (() => { setLastChatEventId(detailEvent.id); setChatEventId(detailEvent.id) })() : showToast(t('Join this event to open the group chat'))}><MessageCircle /> {t('Chat')}</button>
-                <button className={`detail-going ${detailGoing ? 'going' : ''}`} type="button" onClick={() => toggleGoing(detailEvent)}>{detailGoing ? t('Leave event') : t('Join in!')}</button>
+                {!(isHost(detailEvent.id) && detailGoing) && <button className={`detail-going ${detailGoing ? 'going' : ''}`} type="button" onClick={() => toggleGoing(detailEvent)}>{detailGoing ? t('Leave event') : t('Join in!')}</button>}
               </div>
               {!isStarter(detailEvent.id) && (
                 <div className="detail-owner-actions">
@@ -694,20 +685,21 @@ function App() {
       )}
 
       {chatEventId !== null && activeChatEvent && (
-        <aside className="chat-panel open" aria-label="Event group chat">
-          <header className="chat-header"><button className="chat-back" type="button" onClick={() => { setChatEventId(null); setReceiptMessageIndex(null) }} aria-label="Close chat"><ArrowLeft /></button><div className="chat-event-info"><span className="chat-live-dot" /><div><strong>{activeChatEvent.title}</strong><span>{typingVisible ? t('typing…') : t('{n} people joined', { n: countAttendees(activeChatEvent) })}</span></div></div><button className="chat-more" type="button" aria-label="Event details" title="Event details" onClick={() => { setDetailEventId(chatEventId); setChatEventId(null); setReceiptMessageIndex(null) }}><Info /></button></header>
+        <aside className="chat-panel open" aria-label={t('Event group chat')}>
+          <header className="chat-header"><button className="chat-back" type="button" onClick={() => { setChatEventId(null); setReceiptMessageIndex(null) }} aria-label={t('Close chat')}><ArrowLeft /></button><div className="chat-event-info"><span className="chat-live-dot" /><div><strong>{activeChatEvent.title}</strong><span>{t('{n} people joined', { n: countAttendees(activeChatEvent) })}</span></div></div><button className="chat-more" type="button" aria-label={t('Event details')} title={t('Event details')} onClick={() => { setDetailEventId(chatEventId); setChatEventId(null); setReceiptMessageIndex(null) }}><Info /></button></header>
           <section className="chat-plan"><div className="chat-plan-heading"><span>{t('Planning')}</span><button type="button" onClick={sharePlan}>{t('Share plan')}</button></div><div className="plan-item"><span className="plan-time">{getTimeLabel(activeChatEvent)}</span><span>{t('Meet at')} {activeChatEvent.location}</span></div><div className="plan-poll"><span>{t('Are you joining?')}</span><div>{['Going', 'Maybe', 'Can’t yet'].map((option) => <button type="button" key={option} className={planVotes[chatEventId] === option ? 'selected' : ''} onClick={() => setPlanVotes((current) => ({ ...current, [chatEventId]: option }))}>{t(option)}</button>)}</div></div></section>
-          <div className="chat-messages"><div className="chat-day">{t('Messages')}</div>{getMessages(chatEventId).map((message, index) => (
+          <div className="chat-messages" ref={chatScroll}><div className="chat-day">{t('Messages')}</div>{getMessages(chatEventId).map((message, index) => (
             <div className={`chat-message ${message.mine ? 'mine' : 'theirs'}`} key={index}>
-              <span className="chat-author">{message.author}</span>
-              <button className={`chat-bubble ${message.attachment ? 'with-attachment' : ''}`} type="button" onClick={() => message.mine && setReceiptMessageIndex(receiptMessageIndex === index ? null : index)}>{message.attachment && <span className="attachment-label">{t('Attachment')}</span>}<span>{message.text}</span></button>
+              <span className="chat-author">{authorName(message)}</span>
+              <button className={`chat-bubble ${message.attachment ? 'with-attachment' : ''}`} type="button" onClick={() => message.mine && setReceiptMessageIndex(receiptMessageIndex === index ? null : index)}>{message.attachment && <span className="attachment-label">{t('Attachment')}</span>}<span>{messageText(message)}</span></button>
               <span className={`chat-time ${message.mine ? 'with-receipt' : ''}`}>
                 {formatSentAt(message.at)}
-                {message.mine && <CheckCheck className={message.receipt === 'read' ? 'read' : ''} aria-label={message.receipt === 'read' ? 'Read' : 'Delivered'} />}
+                {message.mine && (isStarter(chatEventId) ? <CheckCheck className="read" aria-label={t('Read')} /> : <Check aria-label={t('Sent')} />)}
               </span>
             </div>
           ))}</div>
-          {receiptMessageIndex !== null && (() => {
+          {/* pembaca contoh hanya ada di acara bawaan */}
+          {receiptMessageIndex !== null && isStarter(chatEventId) && (() => {
             const receiptMessage = getMessages(chatEventId)[receiptMessageIndex]
             if (!receiptMessage?.mine) return null
             return (
@@ -715,7 +707,7 @@ function App() {
                 type="button"
                 className="read-bubble"
                 onClick={() => setReceiptMessageIndex(null)}
-                aria-label="Close read details"
+                aria-label={t('Close read details')}
               >
                 <span>{t('Read by')}</span>
                 {(receiptMessage.readBy || ['Maya', 'Leo']).map((name) => (
@@ -724,7 +716,7 @@ function App() {
               </button>
             )
           })()}
-          <form className="chat-composer" onSubmit={sendMessage}><label className="chat-add" aria-label="Add attachment"><Plus /><input type="file" onChange={attachFile} hidden /></label><input value={chatText} onChange={updateChatText} type="text" placeholder={t('Message the group')} aria-label="Chat message" /><button type="submit" className="chat-send" aria-label="Send message"><Send /></button></form>
+          <form className="chat-composer" onSubmit={sendMessage}><label className="chat-add" aria-label={t('Add attachment')}><Plus /><input type="file" onChange={attachFile} hidden /></label><input value={chatText} onChange={updateChatText} type="text" placeholder={t('Message the group')} aria-label={t('Chat message')} /><button type="submit" className="chat-send" aria-label={t('Send message')}><Send /></button></form>
         </aside>
       )}
 
