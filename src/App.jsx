@@ -520,12 +520,12 @@ function App() {
       </header>
 
       <main>
-        {isOffline && <div className="offline-banner" role="status"><WifiOff /> {t('You’re offline. Data is saved on this device; location suggestions are unavailable.')}</div>}
+        {isOffline && <div className="offline-banner" role="status"><WifiOff /> {t('You’re offline. Data is saved on this device; location suggestions are limited.')}</div>}
         <div className="main-map-background" aria-hidden="true" />
         <div className="main-map-wash" aria-hidden="true" />
         <section className="discovery-header">
           <div><p className="eyebrow">{t(view === 'saved' ? 'Your collection' : 'Events near you? Ramein!')}</p>{view === 'saved' ? <h1 className="saved-heading">{t('Saved events')}</h1> : <label className="location-button"><span>{area ? `${area}, Jakarta` : 'Jakarta, Indonesia'}</span><ChevronDown /><select aria-label={t('Choose area')} value={area} onChange={(event) => setArea(event.target.value)}><option value="">{t('All Jakarta')}</option>{Object.keys(areas).map((name) => <option key={name} value={name}>{t('Around')} {name} (3 km)</option>)}</select></label>}</div>
-          <button className="primary-button" type="button" onClick={openCreate}><Plus /><span>{t('Create event')}</span></button>
+          <button className="primary-button" type="button" aria-label={t('Create event')} onClick={openCreate}><Plus /><span>{t('Create event')}</span></button>
         </section>
 
         <label className="search-box">

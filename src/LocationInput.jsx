@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import { locale, t } from './i18n.js'
+import { findPlaces } from './places.js'
 
-// Saran lokasi Indonesia dari Photon (data OpenStreetMap), muncul setelah 3 huruf
+// Saran lokasi muncul setelah 3 huruf: tempat bawaan dulu, lalu hasil Photon (data OpenStreetMap)
 export default function LocationInput({ defaultValue = '', defaultCoords = null }) {
   const [coords, setCoords] = useState(defaultCoords)
   const [value, setValue] = useState(defaultValue)
@@ -47,6 +48,9 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
     }
   }, [query])
 
+  const local = findPlaces(query)
+  const suggestions = query ? [...local, ...places.filter((place) => !local.some((item) => item.label === place.label))].slice(0, 6) : []
+
   const choose = (place) => {
     setValue(place.label)
     setCoords(place.coords)
@@ -60,15 +64,15 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
       </label>
       <input type="hidden" name="lat" value={coords?.[0] ?? ''} />
       <input type="hidden" name="lng" value={coords?.[1] ?? ''} />
-      {places.length > 0 && (
+      {suggestions.length > 0 && (
         <ul className="location-list">
-          {places.map((place) => (
+          {suggestions.map((place) => (
             <li key={place.label}><button type="button" onClick={() => choose(place)}><MapPin /><span>{place.label}</span></button></li>
           ))}
         </ul>
       )}
-      {failed && <small role="status">{t('Location suggestions are unavailable right now. You can type the place yourself.')}</small>}
-      {places.length > 0 && <small>Data © OpenStreetMap contributors</small>}
+      {failed && suggestions.length === 0 && <small role="status">{t('Location suggestions are unavailable right now. You can type the place yourself.')}</small>}
+      {query && places.length > 0 && <small>Data © OpenStreetMap contributors</small>}
     </div>
   )
 }

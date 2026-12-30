@@ -28,7 +28,7 @@ const id = {
   'Event details copied': 'Detail acara disalin', 'Could not share this event': 'Gagal membagikan acara',
   'Leave {title}?': 'Keluar dari {title}?', 'Delete {title}? This cannot be undone.': 'Hapus {title}? Tidak bisa dibatalkan.', '{name} attached': '{name} dilampirkan',
   'Storage is full. The latest change was not saved.': 'Penyimpanan penuh. Perubahan terbaru tidak tersimpan.', 'Storage is full. The photo could not be saved.': 'Penyimpanan penuh. Foto tidak bisa disimpan.',
-  'You’re offline. Data is saved on this device; location suggestions are unavailable.': 'Kamu offline. Data tersimpan di perangkat ini; saran lokasi tidak tersedia.',
+  'You’re offline. Data is saved on this device; location suggestions are limited.': 'Kamu offline. Data tersimpan di perangkat ini; saran lokasi terbatas.',
   'Your event': 'Acaramu', 'No saved events match': 'Tidak ada acara tersimpan yang cocok', 'This event has ended': 'Acara ini sudah selesai', 'Please fill this in.': 'Bagian ini perlu diisi.', 'That time has already passed.': 'Jam itu sudah lewat.',
   'Location suggestions are unavailable right now. You can type the place yourself.': 'Saran lokasi sedang tidak tersedia. Ketik lokasinya manual saja.',
   'from {place}': 'dari {place}', 'central Jakarta': 'pusat Jakarta', 'at': 'di', 'You': 'Kamu', 'Read': 'Dibaca', 'Sent': 'Terkirim',
