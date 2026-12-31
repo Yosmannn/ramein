@@ -47,7 +47,7 @@ Yang tidak dikirim: nama, foto, judul acara, isi obrolan, dan teks lokasi. Cooki
 - Belum ada server atau akun. Semua data tersimpan di browser masing-masing, jadi acara dan obrolan tidak terlihat oleh orang lain.
 - Acara contoh dan jumlah peserta adalah data tiruan. Jarak dihitung garis lurus dari pusat Jakarta atau daerah yang dipilih.
 - Tombol Report hanya menampilkan pesan, dan lampiran obrolan hanya menyimpan nama file.
-- Saran lokasi khusus Indonesia. Sekitar 50 tempat populer di Jakarta dan 32 kota tersedia tanpa server, termasuk koreksi salah ketik ("jakr" menjadi Jakarta) dan singkatan ("mlg" menjadi Malang); tempat lain dicari lewat server Photon, jadi teks yang diketik dikirim ke sana.
+- Saran lokasi khusus Indonesia. Tempat populer di Jakarta, semua kecamatan di Indonesia, dan kelurahan di Jabodetabek tersedia tanpa server, termasuk koreksi salah ketik ("jakr" menjadi Jakarta) dan singkatan ("mlg" menjadi Malang); tempat lain dicari lewat server Photon, jadi teks yang diketik dikirim ke sana.
 - Kalau Photon sedang mati, lokasi di luar daftar bawaan diketik manual dan tidak muncul di peta.
 - Foto dan peta membutuhkan internet.
 
@@ -73,5 +73,6 @@ Yang tidak dikirim: nama, foto, judul acara, isi obrolan, dan teks lokasi. Cooki
 
 - Peta dan data lokasi: © kontributor OpenStreetMap
 - Koordinat tempat bawaan: Wikipedia
+- Kecamatan dan kelurahan: paket npm `geografis` (MIT)
 - Foto contoh: Unsplash
 - Proyek ini dibuat dengan bantuan AI (Claude) sebagai sarana belajar.

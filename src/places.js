@@ -70,6 +70,7 @@ const list = [
   ['Central Park', 'Jakarta Barat', -6.17775, 106.79102, 'mall mal'],
   ['Pelabuhan Sunda Kelapa', 'Jakarta Utara', -6.12744, 106.80903],
   ['Taman Impian Jaya Ancol', 'Jakarta Utara', -6.12274, 106.83153, 'pantai'],
+  ['Pantai Indah Kapuk (PIK)', 'Jakarta Utara', -6.113, 106.763],
   ['Dunia Fantasi (Dufan)', 'Ancol, Jakarta Utara', -6.12533, 106.83353],
   ['Jakarta International Stadium (JIS)', 'Jakarta Utara', -6.12444, 106.86028, 'stadion'],
   ['Summarecon Mall Kelapa Gading', 'Jakarta Utara', -6.15727, 106.90843, 'mkg mal'],
@@ -106,13 +107,43 @@ const shortForms = {
 // "jkt sel" -> "jakarta sel"
 export const expandShortForms = (text) => text.toLowerCase().split(/[\s,]+/).filter(Boolean).map((word) => (Object.hasOwn(shortForms, word) ? shortForms[word] : word)).join(' ')
 
-const places = list.map(([name, region, lat, lng, extra = '']) => ({
+const toPlace = ([name, region, lat, lng, extra = '']) => ({
   label: `${name}, ${region}`,
   coords: [lat, lng],
   name: name.toLowerCase(),
   names: `${name} ${extra}`.toLowerCase().split(/[\s()]+/).filter(Boolean),
-  text: `${name} ${region} ${extra}`.toLowerCase(),
-}))
+  parts: `${name} ${region} ${extra}`.toLowerCase().split(/[\s,().]+/).filter(Boolean),
+})
+let places = list.map(toPlace)
+
+// Kecamatan se-Indonesia dan kelurahan Jabodetabek (sekitar 90 KB), dimuat sekali saat formulir lokasi dibuka
+let loading = null
+export function loadRegions() {
+  loading ??= import('./regions-data.js').then(({ default: data }) => {
+    const known = new Set(places.map((place) => place.label))
+    const regions = []
+    let city = ''
+    let area = ''
+    data.split('\n').forEach((line) => {
+      if (line.startsWith('#')) {
+        const [name, province] = line.slice(1).split('|')
+        city = name
+        area = province ? `${city}, ${province}` : city
+        return
+      }
+      let district = ''
+      line.split(';').forEach((entry) => {
+        const [name, point] = entry.split(':')
+        const [lat, lng] = point.split(',').map((value) => value / 1000)
+        // aplikasi ini berfokus di Jakarta, jadi daerah lain ditaruh setelahnya
+        regions.push({ ...toPlace([name, district ? `${district}, ${city}` : area, lat, lng]), far: !city.startsWith('Jakarta') })
+        district ||= name
+      })
+    })
+    places = places.concat(regions.filter((place) => !known.has(place.label)))
+  }).catch(() => { loading = null }) // gagal dimuat: tempat bawaan tetap bisa dipakai, dan dicoba lagi nanti
+  return loading
+}
 
 // Jumlah huruf yang salah, kurang, lebih, atau tertukar di antara dua kata
 function typos(a, b) {
@@ -140,7 +171,7 @@ export function guessPlaces(query) {
   if (!words.some((word) => word.length >= 4)) return []
   return places
     .map((place) => {
-      let score = 0
+      let score = place.far ? 2 : 0
       const left = [...place.names] // satu kata pada nama hanya boleh dipakai sekali
       for (const word of words) {
         const allowed = word.length >= 7 ? 2 : word.length >= 4 ? 1 : 0
@@ -159,17 +190,14 @@ export function guessPlaces(query) {
     .map(({ place }) => place)
 }
 
-// semua kata harus cocok di awal kata; nama yang diawali teks pencarian didahulukan
+// semua kata harus cocok di awal kata; nama yang persis sama, lalu yang diawali teks pencarian, didahulukan
 export function findPlaces(query) {
   if (query.trim().length < 3) return []
   const typed = expandShortForms(query)
   const words = typed.split(' ').filter(Boolean)
-  const starts = (place) => (place.name.startsWith(typed) ? 0 : 1)
+  const rank = (place) => (place.name === typed ? 0 : place.name.startsWith(typed) || place.names.includes(typed) ? 1 : 2) + (place.far ? 1.5 : 0)
   return places
-    .filter((place) => {
-      const parts = place.text.split(/[\s,()]+/)
-      return words.every((word) => parts.some((part) => part.startsWith(word)))
-    })
-    .sort((a, b) => starts(a) - starts(b))
-    .slice(0, 4)
+    .filter((place) => words.every((word) => place.parts.some((part) => part.startsWith(word))))
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 5)
 }

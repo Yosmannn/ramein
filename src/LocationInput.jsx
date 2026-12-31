@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import { locale, t } from './i18n.js'
 import { track } from './monitoring.js'
-import { expandShortForms, findPlaces, guessPlaces } from './places.js'
+import { expandShortForms, findPlaces, guessPlaces, loadRegions } from './places.js'
 
 // Saran lokasi muncul setelah 3 huruf: tempat bawaan dulu, lalu hasil Photon (data OpenStreetMap)
 export default function LocationInput({ defaultValue = '', defaultCoords = null }) {
@@ -11,6 +11,11 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
   const [query, setQuery] = useState('')
   const [places, setPlaces] = useState([])
   const [notFound, setNotFound] = useState(false)
+  const [, setRegionsReady] = useState(false)
+
+  useEffect(() => {
+    loadRegions().then(() => setRegionsReady(true))
+  }, [])
 
   useEffect(() => {
     setPlaces([])
@@ -56,7 +61,7 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
   const exact = findPlaces(query)
   const local = exact.length ? exact : guessPlaces(query)
   const guessing = exact.length === 0 && local.length > 0
-  const suggestions = query ? [...local, ...places.filter((place) => !local.some((item) => item.label === place.label))].slice(0, 6) : []
+  const suggestions = query ? [...local, ...places.filter((place) => !local.some((item) => item.label === place.label))].slice(0, 7) : []
 
   const choose = (place) => {
     setValue(place.label)
