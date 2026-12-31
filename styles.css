@@ -468,7 +468,7 @@ h1, h2 { color: var(--ink); }
 .location-field { display: grid; gap: 6px; }
 .location-list { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 8px 20px rgba(32,35,31,.12); }
 .location-list button { display: flex; gap: 8px; align-items: center; width: 100%; padding: 10px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; }
-.location-list button:hover, .location-list button:focus-visible { background: #f1f0ea; }
+.location-list button:hover, .location-list button.active, .location-list button:focus-visible { background: #f1f0ea; }
 .location-list svg { width: 15px; flex: none; }
 .location-field small { font-size: 10px; color: #7a7e73; }
 
@@ -604,3 +604,8 @@ h1, h2 { color: var(--ink); }
 /* Acara buatan sendiri: tanpa tombol keluar */
 .host-label { padding: 6px 10px; border-radius: 999px; background: var(--paper); font-size: 12px; font-weight: 800; }
 .detail-chat:only-child { grid-column: 1 / -1; }
+
+/* HP: huruf di bawah 16px membuat iPhone memperbesar layar saat kolom ditekan */
+@media (max-width: 980px) {
+  .event-sheet input, .event-sheet select, .event-sheet textarea, .profile-form input, .chat-composer input, .search-box input, .welcome input { font-size: 16px; }
+}
