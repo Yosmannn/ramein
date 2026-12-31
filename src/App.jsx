@@ -437,7 +437,7 @@ function App() {
     setReceiptMessageIndex(null)
   }
   // Tombol Kembali di HP menutup panel yang terbuka, bukan langsung keluar dari aplikasi
-  const layerOpen = sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen)
+  const layerOpen = sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
   const goBack = useRef(() => {})
   goBack.current = () => {
     if (window.history.state?.panel) return
@@ -449,7 +449,8 @@ function App() {
     const panelOpen = profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null
     if (sheetOpen) askCloseSheet()
     else if (panelOpen) closePanels()
-    else setMapOpen(false)
+    else if (mapOpen && !wideScreen) setMapOpen(false)
+    else setView('discover')
     // masih ada yang terbuka (peta, atau formulir yang batal ditutup): siapkan lagi untuk Kembali berikutnya
     setBackCount((count) => count + 1)
   }
