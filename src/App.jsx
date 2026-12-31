@@ -34,6 +34,7 @@ import PhotoInput from './PhotoInput.jsx'
 import { locale, setLanguage, t } from './i18n.js'
 import { monitoringEnabled, track } from './monitoring.js'
 import { expandShortForms } from './places.js'
+import { readChats, readEvents, readIds, readLanguage, readLastChat, readProfile, readVotes } from './storage.js'
 import '../styles.css'
 
 const EventMap = lazy(() => import('./EventMap.jsx'))
@@ -105,15 +106,6 @@ function store(key, value) {
   }
 }
 
-function readStored(key, fallback) {
-  try {
-    const value = localStorage.getItem(key)
-    return value ? JSON.parse(value) : fallback
-  } catch {
-    return fallback
-  }
-}
-
 // Label waktu dihitung dari tanggal event, bukan selalu "Today"
 const localTime = (label, clock) => (locale() === 'id-ID' ? label.replace(/\d{1,2}[:.]\d{2}\s*[AP]M/i, clock.replace(':', '.')) : label)
 
@@ -163,11 +155,14 @@ function getStart(event) {
 const isPast = (event) => getStart(event) < Date.now() - 2 * 60 * 60 * 1000
 const todayValue = (addDays = 0) => new Date(Date.now() + addDays * 86400000).toLocaleDateString('en-CA')
 
+// foto dan isi acara bawaan selalu memakai versi terbaru
+const loadEvents = () => readEvents(starterEvents).map((event) => starterEvents.find((starter) => starter.id === event.id) || (isOldDefault(event.image) ? { ...event, image: categoryImage(event.category) } : event))
+
 function App() {
-  const [events, setEvents] = useState(() => readStored('local-loop-events', starterEvents).map((event) => starterEvents.find((starter) => starter.id === event.id) || (isOldDefault(event.image) ? { ...event, image: categoryImage(event.category) } : event)))
-  const [savedIds, setSavedIds] = useState(() => new Set(readStored('local-loop-saved', [])))
-  const [goingIds, setGoingIds] = useState(() => new Set(readStored('local-loop-going', [])))
-  const [chatMessages, setChatMessages] = useState(() => readStored('local-loop-chats', {}))
+  const [events, setEvents] = useState(loadEvents)
+  const [savedIds, setSavedIds] = useState(() => readIds('local-loop-saved'))
+  const [goingIds, setGoingIds] = useState(() => readIds('local-loop-going'))
+  const [chatMessages, setChatMessages] = useState(readChats)
   const [filter, setFilter] = useState('All')
   const [search, setSearch] = useState('')
   const [area, setArea] = useState('')
@@ -180,8 +175,8 @@ function App() {
   const [editingId, setEditingId] = useState(null)
   const [chatEventId, setChatEventId] = useState(null)
   const [lastChatEventId, setLastChatEventId] = useState(() => {
-    const storedLastChat = readStored('local-loop-last-chat', null)
-    const joined = readStored('local-loop-going', [])
+    const storedLastChat = readLastChat()
+    const joined = [...readIds('local-loop-going')]
     return storedLastChat !== null && joined.includes(storedLastChat) ? storedLastChat : (joined[0] || null)
   })
   const [chatListOpen, setChatListOpen] = useState(false)
@@ -193,12 +188,12 @@ function App() {
   const [receiptMessageIndex, setReceiptMessageIndex] = useState(null)
   const [detailEventId, setDetailEventId] = useState(null)
   const [profileOpen, setProfileOpen] = useState(false)
-  const [profile, setProfile] = useState(() => readStored('local-loop-profile', defaultProfile))
+  const [profile, setProfile] = useState(() => readProfile(defaultProfile) || defaultProfile)
   const [profileEditing, setProfileEditing] = useState(false)
   // layar sambutan hanya untuk pengunjung yang belum punya profil
-  const [welcome, setWelcome] = useState(() => !readStored('local-loop-profile', null))
+  const [welcome, setWelcome] = useState(() => !readProfile(defaultProfile))
   const [, setClockTick] = useState(0)
-  const [lang, setLang] = useState(() => readStored('local-loop-lang', 'id'))
+  const [lang, setLang] = useState(readLanguage)
   setLanguage(lang)
   useEffect(() => {
     store('local-loop-lang', lang)
@@ -216,10 +211,24 @@ function App() {
     const timer = window.setInterval(() => setClockTick((tick) => tick + 1), 60000)
     return () => window.clearInterval(timer)
   }, [])
-  const [planVotes, setPlanVotes] = useState(() => readStored('local-loop-votes', {}))
+  const [planVotes, setPlanVotes] = useState(readVotes)
   const [unreadChats, setUnreadChats] = useState(0)
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine)
   const [toast, setToast] = useState('')
+  // ikuti perubahan dari tab lain, supaya tab ini tidak menimpanya dengan data lama
+  useEffect(() => {
+    const reload = {
+      'local-loop-events': () => setEvents(loadEvents()),
+      'local-loop-saved': () => setSavedIds(readIds('local-loop-saved')),
+      'local-loop-going': () => setGoingIds(readIds('local-loop-going')),
+      'local-loop-chats': () => setChatMessages(readChats()),
+      'local-loop-votes': () => setPlanVotes(readVotes()),
+      'local-loop-profile': () => { const next = readProfile(defaultProfile); if (next) { setProfile(next); setWelcome(false) } },
+    }
+    const onStorage = ({ key, newValue }) => { if (newValue !== null) reload[key]?.() }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
   const toastTimer = useRef()
 
   const persist = (key, value) => {
@@ -427,6 +436,37 @@ function App() {
     setDetailEventId(null)
     setReceiptMessageIndex(null)
   }
+  // Tombol Kembali di HP menutup panel yang terbuka, bukan langsung keluar dari aplikasi
+  const layerOpen = sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
+  const goBack = useRef(() => {})
+  goBack.current = () => {
+    if (window.history.state?.panel) return
+    if (!layerOpen) {
+      // tidak ada yang perlu ditutup: teruskan ke halaman sebelumnya
+      if (backUsed.current) window.history.back()
+      return
+    }
+    const panelOpen = profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null
+    if (sheetOpen) askCloseSheet()
+    else if (panelOpen) closePanels()
+    else if (mapOpen && !wideScreen) setMapOpen(false)
+    else setView('discover')
+    // masih ada yang terbuka (peta, atau formulir yang batal ditutup): siapkan lagi untuk Kembali berikutnya
+    setBackCount((count) => count + 1)
+  }
+  const backUsed = useRef(false)
+  const [backCount, setBackCount] = useState(0)
+  useEffect(() => {
+    if (!layerOpen || window.history.state?.panel) return
+    window.history.pushState({ panel: true }, '')
+    backUsed.current = true
+  }, [layerOpen, backCount])
+  useEffect(() => {
+    const onBack = () => goBack.current()
+    window.addEventListener('popstate', onBack)
+    return () => window.removeEventListener('popstate', onBack)
+  }, [])
+
   const goTo = (nextView) => { closePanels(); setView(nextView) }
 
   const finishWelcome = (event) => {
@@ -787,7 +827,7 @@ function App() {
               </button>
             )
           })()}
-          <form className="chat-composer" onSubmit={sendMessage}><label className="chat-add" aria-label={t('Add attachment')}><Plus /><input type="file" onChange={attachFile} hidden /></label><input value={chatText} onChange={updateChatText} type="text" placeholder={t('Message the group')} aria-label={t('Chat message')} /><button type="submit" className="chat-send" aria-label={t('Send message')}><Send /></button></form>
+          <form className="chat-composer" onSubmit={sendMessage}><label className="chat-add"><Plus /><input className="file-input" type="file" onChange={attachFile} aria-label={t('Add attachment')} /></label><input value={chatText} onChange={updateChatText} type="text" maxLength={1000} placeholder={t('Message the group')} aria-label={t('Chat message')} /><button type="submit" className="chat-send" aria-label={t('Send message')}><Send /></button></form>
         </aside>
       )}
 
