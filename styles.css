@@ -661,3 +661,11 @@ h1, h2 { color: var(--ink); }
 .reminder-close svg { width: 18px; }
 .event-reminder button:focus-visible { outline: 2px solid var(--lime); outline-offset: -3px; border-radius: 8px; }
 .reminder-title, .reminder-open small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Acara dari link */
+.link-note { margin: 10px 0 0; padding: 10px 12px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 12px; }
+.welcome-invite { font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+/* Ruang di bawah daftar, supaya kartu terakhir bisa digeser ke atas tombol Peta */
+@media (max-width: 980px) { .feed { padding-bottom: 80px; } }
+.detail-content { overflow-wrap: anywhere; }
+.detail-content > *, .detail-meta span, .detail-organizer > div { min-width: 0; }

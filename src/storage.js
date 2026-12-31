@@ -11,6 +11,7 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
 const isId = (value) => Number.isFinite(value)
 const isEvent = (event) => isObject(event) && isId(event.id)
   && ['title', 'location', 'category', 'time', 'image'].every((field) => typeof event[field] === 'string')
+  && ['undefined', 'string'].includes(typeof event.from)
   && (!event.date || !Number.isNaN(Date.parse(event.date)))
 
 // acara bawaan selalu ada, dalam urutan tersimpan kalau datanya utuh
