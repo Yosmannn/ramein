@@ -19,17 +19,20 @@ async function shrink(file) {
 export default function PhotoInput({ defaultValue = '', hint = t('If empty, the picture follows the category.') }) {
   const [photo, setPhoto] = useState(defaultValue)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   const pick = async (event) => {
     const input = event.target
     const file = input.files?.[0]
     if (!file) return
+    setBusy(true)
     try {
       setPhoto(await shrink(file))
       setError('')
     } catch {
       setError(t('This photo cannot be read. Try JPG or PNG.'))
     }
+    setBusy(false)
     input.value = ''
   }
 
@@ -40,13 +43,14 @@ export default function PhotoInput({ defaultValue = '', hint = t('If empty, the 
         <span className="file-button">{t('Choose photo')}</span>
       </label>
       <input type="hidden" name="photo" value={photo} />
+      {busy && <input type="hidden" name="photoBusy" value="1" />}
       {photo && (
         <div className="photo-preview">
           <img src={photo} alt={t('Photo preview')} />
           <button type="button" onClick={() => setPhoto('')}>{t('Remove photo')}</button>
         </div>
       )}
-      <small>{error || hint}</small>
+      <small role="status">{busy ? t('Preparing photo…') : error || hint}</small>
     </div>
   )
 }

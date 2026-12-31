@@ -157,7 +157,7 @@ function getStart(event) {
 
 // Event dianggap selesai 2 jam setelah mulai (sama dengan batas label "Sedang berlangsung")
 const isPast = (event) => getStart(event) < Date.now() - 2 * 60 * 60 * 1000
-const todayValue = () => new Date().toLocaleDateString('en-CA')
+const todayValue = (addDays = 0) => new Date(Date.now() + addDays * 86400000).toLocaleDateString('en-CA')
 
 function App() {
   const [events, setEvents] = useState(() => readStored('local-loop-events', starterEvents).map((event) => starterEvents.find((starter) => starter.id === event.id) || (isOldDefault(event.image) ? { ...event, image: categoryImage(event.category) } : event)))
@@ -239,8 +239,7 @@ function App() {
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') {
         setProfileOpen(false)
-        setSheetOpen(false)
-        setEditingId(null)
+        askCloseSheet()
         setChatListOpen(false)
         setDetailEventId(null)
         setChatEventId(null)
@@ -454,6 +453,34 @@ function App() {
 
   const openCreate = () => { setEditingId(null); setSheetOpen(true) }
   const closeSheet = () => { setSheetOpen(false); setEditingId(null) }
+  // tanya dulu kalau ada isian yang belum disimpan
+  const formChanged = useRef(false)
+  const askCloseSheet = () => {
+    if (!formChanged.current || window.confirm(t('Discard what you filled in?'))) closeSheet()
+  }
+  const sheet = useRef(null)
+  useEffect(() => {
+    if (!sheetOpen) return undefined
+    formChanged.current = false
+    const opener = document.activeElement
+    sheet.current.focus()
+    document.body.style.overflow = 'hidden'
+    return () => {
+      formChanged.current = false
+      document.body.style.overflow = ''
+      opener?.focus?.()
+    }
+  }, [sheetOpen])
+
+  // pesan kesalahan memakai bahasa aplikasi, bukan bahasa browser
+  const explainInvalid = ({ target: field }) => {
+    if (field.validity.customError) return
+    const messages = {
+      capacity: t('Fill in a whole number from 2 to 100.'),
+      date: field.validity.valueMissing ? t('Please choose a date.') : t('Choose a date from today up to one year ahead.'),
+    }
+    field.setCustomValidity(messages[field.name] || t('Please fill this in.'))
+  }
   const openEdit = (id) => { setEditingId(id); setDetailEventId(null); setSheetOpen(true) }
 
   const deleteEvent = (target) => {
@@ -484,6 +511,7 @@ function App() {
       form.elements[field].setCustomValidity(message)
       form.elements[field].reportValidity()
     }
+    if (data.get('photoBusy')) return showToast(t('The photo is still being prepared. Try again in a moment.'))
     if (!title) return reject('title', t('Please fill this in.'))
     if (!location) return reject('location', t('Please fill this in.'))
     // jam yang sudah lewat ditolak, kecuali saat mengubah acara tanpa mengganti jadwalnya
@@ -522,7 +550,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
+      <header className="topbar" inert={sheetOpen}>
         <button className="brand" type="button" onClick={() => goTo('discover')}><span className="brand-mark"><Radar /></span><span>Ramein</span></button>
         <nav className="main-nav" aria-label={t('Primary navigation')}>
           <button className={`nav-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => setView('discover')}><Compass /><span>{t('Discover')}</span></button>
@@ -532,7 +560,7 @@ function App() {
         <button className="profile-button" type="button" aria-label={t('Open profile')} onClick={() => setProfileOpen((open) => !open)}><img src={profile.photo} alt="Profile" /></button>
       </header>
 
-      <main>
+      <main inert={sheetOpen}>
         {isOffline && <div className="offline-banner" role="status"><WifiOff /> {t('You’re offline. Data is saved on this device; location suggestions are limited.')}</div>}
         <div className="main-map-background" aria-hidden="true" />
         <div className="main-map-wash" aria-hidden="true" />
@@ -592,7 +620,7 @@ function App() {
         </section>
       </main>
 
-      <nav className="bottom-nav" aria-label={t('Mobile navigation')}>
+      <nav className="bottom-nav" inert={sheetOpen} aria-label={t('Mobile navigation')}>
         <button className={`bottom-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => goTo('discover')}><Compass /><span>{t('Explore')}</span></button>
         <button className={`bottom-tab ${view === 'saved' ? 'active' : ''}`} type="button" onClick={() => goTo('saved')}><Bookmark /><span>{t('Saved')}</span></button>
         <button className="bottom-create" type="button" aria-label={t('Create event')} onClick={openCreate}><Plus /></button>
@@ -626,16 +654,16 @@ function App() {
       )}
 
       {sheetOpen && (
-        <div className="sheet-backdrop open" onMouseDown={(event) => event.target === event.currentTarget && closeSheet()}>
-          <section className="event-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-            <div className="sheet-grip" /><div className="sheet-header"><h2 id="sheet-title">{t(editingEvent ? 'Edit event' : 'Create an event')}</h2><button type="button" onClick={closeSheet} aria-label={t('Close')}><X /></button></div>
-            <form key={editingId ?? 'new'} onSubmit={createEvent} onInput={(event) => [...event.currentTarget.elements].forEach((field) => field.setCustomValidity(''))}>
-              <label><span>{t('Event name')}</span><input name="title" defaultValue={editingEvent?.title} type="text" placeholder={t('e.g. Evening neighborhood walk')} required /></label>
+        <div className="sheet-backdrop open" onMouseDown={(event) => event.target === event.currentTarget && askCloseSheet()}>
+          <section className="event-sheet" ref={sheet} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+            <div className="sheet-grip" /><div className="sheet-header"><h2 id="sheet-title">{t(editingEvent ? 'Edit event' : 'Create an event')}</h2><button type="button" onClick={askCloseSheet} aria-label={t('Close')}><X /></button></div>
+            <form key={editingId ?? 'new'} onSubmit={createEvent} onInvalidCapture={explainInvalid} onInput={(event) => { formChanged.current = true; [...event.currentTarget.elements].forEach((field) => field.setCustomValidity('')) }}>
+              <label><span>{t('Event name')}</span><input name="title" defaultValue={editingEvent?.title} type="text" placeholder={t('e.g. Evening neighborhood walk')} maxLength={80} required /></label>
               <div className="form-row"><label><span>{t('Category')}</span><select name="category" defaultValue={editingEvent?.category}>{['Outdoors', 'Fitness', 'Arts', 'Food', 'Social'].map((item) => <option key={item} value={item}>{t(item)}</option>)}</select></label><label><span>{t('Time')}</span><input name="time" type="time" defaultValue={editingEvent ? getClock(editingEvent) : '18:30'} required /></label></div>
-              <div className="form-row"><label><span>{t('Date')}</span><input name="date" type="date" onClick={(event) => event.currentTarget.showPicker?.()} onKeyDown={(event) => { if (!['Tab', 'Enter', 'Escape'].includes(event.key)) { event.preventDefault(); event.currentTarget.showPicker?.() } }} min={todayValue()} defaultValue={editingEvent?.date} required /></label><label><span>{t('Capacity')}</span><input name="capacity" type="number" min="2" max="100" defaultValue={editingEvent?.capacity || 12} required /></label></div>
+              <div className="form-row"><label><span>{t('Date')}</span><input name="date" type="date" onClick={(event) => event.currentTarget.showPicker?.()} onKeyDown={(event) => { if (!['Tab', 'Enter', 'Escape'].includes(event.key)) { event.preventDefault(); event.currentTarget.showPicker?.() } }} min={todayValue()} max={todayValue(365)} defaultValue={editingEvent?.date} required /></label><label><span>{t('Capacity')}</span><input name="capacity" type="number" min="2" max="100" defaultValue={editingEvent?.capacity || 12} required /></label></div>
               <LocationInput defaultValue={editingEvent?.location} defaultCoords={editingEvent?.lat ? [editingEvent.lat, editingEvent.lng] : null} />
               <PhotoInput defaultValue={editingEvent?.image.startsWith('data:') ? editingEvent.image : ''} />
-              <label><span>{t('Description')}</span><textarea name="description" defaultValue={editingEvent?.description} rows="3" placeholder={t('What should people know?')} /></label>
+              <label><span>{t('Description')}</span><textarea name="description" defaultValue={editingEvent?.description} rows="3" maxLength={1000} placeholder={t('What should people know?')} /></label>
               <button className="submit-button" type="submit">{t(editingEvent ? 'Save changes' : 'Publish event')}</button>
             </form>
           </section>

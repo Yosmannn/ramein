@@ -30,6 +30,8 @@ const id = {
   'Storage is full. The latest change was not saved.': 'Penyimpanan penuh. Perubahan terbaru tidak tersimpan.', 'Storage is full. The photo could not be saved.': 'Penyimpanan penuh. Foto tidak bisa disimpan.',
   'You’re offline. Data is saved on this device; location suggestions are limited.': 'Kamu offline. Data tersimpan di perangkat ini; saran lokasi terbatas.',
   'Your event': 'Acaramu', 'No saved events match': 'Tidak ada acara tersimpan yang cocok', 'This event has ended': 'Acara ini sudah selesai', 'Please fill this in.': 'Bagian ini perlu diisi.', 'That time has already passed.': 'Jam itu sudah lewat.',
+  'Discard what you filled in?': 'Buang isian yang sudah kamu ketik?', 'Fill in a whole number from 2 to 100.': 'Isi angka bulat dari 2 sampai 100.', 'Please choose a date.': 'Pilih tanggalnya dulu.', 'Choose a date from today up to one year ahead.': 'Pilih tanggal dari hari ini sampai satu tahun ke depan.',
+  'Preparing photo…': 'Menyiapkan foto…', 'The photo is still being prepared. Try again in a moment.': 'Foto masih disiapkan. Coba lagi sebentar.', 'Pick a suggestion so your event also appears on the map.': 'Pilih salah satu saran supaya acaramu juga tampil di peta.',
   'Did you mean:': 'Mungkin maksudmu:', 'No suggestion for this place. Check the spelling, or just use what you typed.': 'Belum ada saran untuk tempat ini. Periksa ejaannya, atau pakai saja yang sudah kamu ketik.',
   'from {place}': 'dari {place}', 'central Jakarta': 'pusat Jakarta', 'at': 'di', 'You': 'Kamu', 'Read': 'Dibaca', 'Sent': 'Terkirim',
   'Planning update: meet at the main entrance, then decide the next stop together.': 'Info rencana: kumpul di pintu masuk utama, lalu tentukan tujuan berikutnya bareng-bareng.',
