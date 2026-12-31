@@ -41,6 +41,14 @@
         "node": true,
         "browser": true
       }
+    },
+    {
+      "files": [
+        "server/**"
+      ],
+      "env": {
+        "node": true
+      }
     }
   ]
 }
