@@ -1,7 +1,8 @@
 // Link acara: data acara dititipkan setelah tanda # supaya tidak pernah terkirim ke server.
 // Foto tidak ikut (terlalu besar); penerima melihat foto bawaan sesuai kategorinya.
+import { categories, isStarter } from './events.js'
+
 const MARK = '#acara='
-const CATEGORIES = ['Outdoors', 'Fitness', 'Arts', 'Food', 'Social']
 
 const encode = (value) => {
   const bytes = new TextEncoder().encode(JSON.stringify(value))
@@ -14,10 +15,10 @@ const decode = (text) => {
 
 export function eventUrl(event, hostName) {
   const start = `${window.location.origin}/${MARK}`
-  if (event.id <= 4) return `${start}${event.id}`
+  if (isStarter(event.id)) return `${start}${event.id}`
   if (!event.date || !event.clock) return '' // acara dari versi lama tanpa jadwal lengkap
   return start + encode([
-    event.id, event.title, CATEGORIES.indexOf(event.category), event.date, event.clock, event.location,
+    event.id, event.title, categories.indexOf(event.category), event.date, event.clock, event.location,
     event.lat || 0, event.lng || 0, event.capacity || 0, event.description || '', event.from || hostName, event.rev || event.id,
   ])
 }
@@ -30,7 +31,7 @@ export function parseEvent(text) {
   if (/^[1-4]$/.test(text)) return { id: Number(text) }
   try {
     const [id, title, category, date, clock, location, lat, lng, capacity, description, from, rev] = decode(text)
-    const valid = Number.isSafeInteger(id) && id > 4 && isText(title, 80) && Number.isInteger(category) && CATEGORIES[category]
+    const valid = Number.isSafeInteger(id) && id > 4 && isText(title, 80) && Number.isInteger(category) && categories[category]
       && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock)
       && isText(location, 150) && inRange(lat, -90, 90) && inRange(lng, -180, 180)
       && (capacity === 0 || (Number.isInteger(capacity) && inRange(capacity, 2, 100)))
@@ -38,7 +39,7 @@ export function parseEvent(text) {
     if (!valid) return null
     const time = new Date(`2000-01-01T${clock}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
     return {
-      id, title, category: CATEGORIES[category], date, clock, time: `Today, ${time}`, location,
+      id, title, category: categories[category], date, clock, time: `Today, ${time}`, location,
       lat: lat || null, lng: lng || null, capacity: capacity || undefined, description, from, rev,
       attendees: 1, // penyelenggaranya
     }
