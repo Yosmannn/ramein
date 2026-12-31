@@ -29,6 +29,7 @@ import LocationInput from './LocationInput.jsx'
 import PhotoInput from './PhotoInput.jsx'
 import { locale, setLanguage, t } from './i18n.js'
 import { monitoringEnabled, track } from './monitoring.js'
+import { expandShortForms } from './places.js'
 import '../styles.css'
 
 const EventMap = lazy(() => import('./EventMap.jsx'))
@@ -269,7 +270,9 @@ function App() {
     if (area && view !== 'saved' && getKm(event, origin) > 3) return false
     if (view === 'saved' && !savedIds.has(event.id)) return false
     const keyword = search.trim().toLowerCase()
-    if (keyword && !`${event.title} ${event.location}`.toLowerCase().includes(keyword)) return false
+    // "jaksel" juga menemukan "Jakarta Selatan", dan sebaliknya
+    const text = `${event.title} ${event.location}`
+    if (keyword && !text.toLowerCase().includes(keyword) && !expandShortForms(text).includes(expandShortForms(keyword))) return false
     if (filter === 'All') return true
     if (filter === 'Today') return getStart(event).toDateString() === new Date().toDateString()
     return event.category === filter

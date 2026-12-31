@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import { locale, t } from './i18n.js'
 import { track } from './monitoring.js'
-import { findPlaces, guessPlaces } from './places.js'
+import { expandShortForms, findPlaces, guessPlaces } from './places.js'
 
 // Saran lokasi muncul setelah 3 huruf: tempat bawaan dulu, lalu hasil Photon (data OpenStreetMap)
 export default function LocationInput({ defaultValue = '', defaultCoords = null }) {
@@ -23,7 +23,7 @@ export default function LocationInput({ defaultValue = '', defaultCoords = null 
       // server yang tidak menjawab dalam 8 detik dianggap gagal
       timeout = setTimeout(() => { setNotFound(true); track('location_search_failed', { reason: 'timeout' }); controller.abort() }, 8000)
       try {
-        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=15&bbox=95,-11,141,6&lang=${locale() === 'id-ID' ? 'default' : 'en'}`
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(expandShortForms(query))}&limit=15&bbox=95,-11,141,6&lang=${locale() === 'id-ID' ? 'default' : 'en'}`
         const response = await fetch(url, { signal: controller.signal })
         if (!response.ok) throw new Error(`Photon ${response.status}`)
         const data = await response.json()

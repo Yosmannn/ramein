@@ -4,17 +4,17 @@ const list = [
   // kota: titiknya pusat kota, jadi jaraknya perkiraan
   ['Jakarta', 'DKI Jakarta', -6.18, 106.83],
   ['Jakarta Pusat', 'DKI Jakarta', -6.17, 106.82],
-  ['Jakarta Selatan', 'DKI Jakarta', -6.25, 106.8, 'jaksel'],
-  ['Jakarta Barat', 'DKI Jakarta', -6.2, 106.7, 'jakbar'],
-  ['Jakarta Timur', 'DKI Jakarta', -6.21, 106.94, 'jaktim'],
-  ['Jakarta Utara', 'DKI Jakarta', -6.12, 106.9, 'jakut'],
+  ['Jakarta Selatan', 'DKI Jakarta', -6.25, 106.8],
+  ['Jakarta Barat', 'DKI Jakarta', -6.2, 106.7],
+  ['Jakarta Timur', 'DKI Jakarta', -6.21, 106.94],
+  ['Jakarta Utara', 'DKI Jakarta', -6.12, 106.9],
   ['Bandung', 'Jawa Barat', -6.90219, 107.61876],
   ['Bogor', 'Jawa Barat', -6.5978, 106.79926],
   ['Depok', 'Jawa Barat', -6.40503, 106.81731],
   ['Bekasi', 'Jawa Barat', -6.23674, 106.99904],
   ['Cirebon', 'Jawa Barat', -6.73969, 108.55297],
   ['Tangerang', 'Banten', -6.1703, 106.6403],
-  ['Tangerang Selatan', 'Banten', -6.2889, 106.7181, 'tangsel bsd bintaro'],
+  ['Tangerang Selatan', 'Banten', -6.2889, 106.7181, 'bsd bintaro'],
   ['Semarang', 'Jawa Tengah', -6.99, 110.4225],
   ['Surakarta (Solo)', 'Jawa Tengah', -7.57, 110.82],
   ['Yogyakarta', 'DI Yogyakarta', -7.80046, 110.39128, 'jogja jogjakarta yogya'],
@@ -93,6 +93,19 @@ const list = [
   ['Stasiun MRT Lebak Bulus', 'Jakarta Selatan', -6.28925, 106.77494],
 ]
 
+// Singkatan yang biasa diketik orang. Berlaku untuk kolom lokasi dan kotak "Cari acara".
+const shortForms = {
+  jkt: 'jakarta', jkrt: 'jakarta', jakpus: 'jakarta pusat', jaksel: 'jakarta selatan', jakbar: 'jakarta barat', jaktim: 'jakarta timur', jakut: 'jakarta utara',
+  bdg: 'bandung', bdng: 'bandung', bgr: 'bogor', dpk: 'depok', bks: 'bekasi', bksi: 'bekasi', crb: 'cirebon', tng: 'tangerang', tgr: 'tangerang', tangsel: 'tangerang selatan',
+  smg: 'semarang', slo: 'surakarta', solo: 'surakarta', jgj: 'yogyakarta', jgja: 'yogyakarta', jogja: 'yogyakarta', yogya: 'yogyakarta', diy: 'yogyakarta',
+  sby: 'surabaya', sbya: 'surabaya', mlg: 'malang', dps: 'denpasar', mtr: 'mataram',
+  mdn: 'medan', pdg: 'padang', pku: 'pekanbaru', btm: 'batam', plg: 'palembang', plb: 'palembang', bdl: 'bandar lampung', lpg: 'lampung',
+  ptk: 'pontianak', pnk: 'pontianak', bjm: 'banjarmasin', bpn: 'balikpapan', bpp: 'balikpapan', smd: 'samarinda', smr: 'samarinda', mks: 'makassar', mksr: 'makassar', mdo: 'manado',
+  tmn: 'taman', sta: 'stasiun', stsn: 'stasiun', snyn: 'senayan', kmg: 'kemang', mntg: 'menteng',
+}
+// "jkt sel" -> "jakarta sel"
+export const expandShortForms = (text) => text.toLowerCase().split(/[\s,]+/).filter(Boolean).map((word) => (Object.hasOwn(shortForms, word) ? shortForms[word] : word)).join(' ')
+
 const places = list.map(([name, region, lat, lng, extra = '']) => ({
   label: `${name}, ${region}`,
   coords: [lat, lng],
@@ -123,7 +136,7 @@ function wordTypos(typed, word) {
 
 // "Mungkin maksudmu": dipakai kalau pencarian biasa tidak menemukan apa-apa
 export function guessPlaces(query) {
-  const words = query.trim().toLowerCase().split(/[\s,]+/).filter(Boolean)
+  const words = expandShortForms(query).split(' ')
   if (!words.some((word) => word.length >= 4)) return []
   return places
     .map((place) => {
@@ -148,9 +161,9 @@ export function guessPlaces(query) {
 
 // semua kata harus cocok di awal kata; nama yang diawali teks pencarian didahulukan
 export function findPlaces(query) {
-  const typed = query.trim().toLowerCase()
-  if (typed.length < 3) return []
-  const words = typed.split(/[\s,]+/).filter(Boolean)
+  if (query.trim().length < 3) return []
+  const typed = expandShortForms(query)
+  const words = typed.split(' ').filter(Boolean)
   const starts = (place) => (place.name.startsWith(typed) ? 0 : 1)
   return places
     .filter((place) => {
