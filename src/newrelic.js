@@ -6,11 +6,7 @@ import { Metrics } from '@newrelic/browser-agent/features/metrics'
 import { PageViewEvent } from '@newrelic/browser-agent/features/page_view_event'
 import { PageViewTiming } from '@newrelic/browser-agent/features/page_view_timing'
 
-export function createAgent(env) {
-  const licenseKey = env.VITE_NEW_RELIC_LICENSE_KEY
-  const applicationID = env.VITE_NEW_RELIC_APP_ID
-  const accountID = env.VITE_NEW_RELIC_ACCOUNT_ID
-  const beacon = env.VITE_NEW_RELIC_BEACON || 'bam.nr-data.net'
+export function createAgent({ licenseKey, applicationID, accountID, beacon }) {
   return new Agent({
     // rekaman layar dan jejak klik sengaja tidak dipasang
     features: [Ajax, GenericEvents, JSErrors, Metrics, PageViewEvent, PageViewTiming],
