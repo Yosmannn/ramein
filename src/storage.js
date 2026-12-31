@@ -34,6 +34,11 @@ export function readChats() {
     .map(([id, messages]) => [id, messages.filter((message) => isObject(message) && typeof message.text === 'string')]))
 }
 
+export function readDismissed() {
+  const stored = read('local-loop-reminders')
+  return Array.isArray(stored) ? stored.filter((key) => typeof key === 'string') : []
+}
+
 export function readVotes() {
   const stored = read('local-loop-votes')
   return isObject(stored) ? stored : {}

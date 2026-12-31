@@ -648,3 +648,16 @@ h1, h2 { color: var(--ink); }
   .chat-panel { top: 0; bottom: 0; z-index: 66; }
   .chat-panel ~ .toast { bottom: 76px; }
 }
+
+/* Pengingat acara yang diikuti */
+.event-reminder { position: relative; z-index: 1; display: flex; align-items: flex-start; margin-bottom: 18px; border-radius: 8px; background: var(--ink); color: white; }
+.reminder-open { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 14px 4px 14px 14px; border: 0; background: none; color: inherit; text-align: left; }
+.reminder-open svg { width: 20px; flex: none; color: var(--lime); }
+.reminder-open > span { display: grid; gap: 2px; min-width: 0; }
+.reminder-open strong { font-size: 15px; color: var(--lime); }
+.reminder-title { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.reminder-open small { font-size: 12px; color: #d5d8cf; overflow-wrap: anywhere; }
+.reminder-close { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; color: white; }
+.reminder-close svg { width: 18px; }
+.event-reminder button:focus-visible { outline: 2px solid var(--lime); outline-offset: -3px; border-radius: 8px; }
+.reminder-title, .reminder-open small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
