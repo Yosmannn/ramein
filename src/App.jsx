@@ -55,6 +55,11 @@ const isHost = (id) => !isStarter(id)
 const genericImage = 'https://images.unsplash.com/photo-1681641092941-b1acee507ee0?auto=format&fit=crop&w=800&q=75'
 // foto bawaan lama (Unsplash) diganti ilustrasi sendiri
 const isOldDefault = (image) => /images\.unsplash\.com\/|^\/art\//.test(String(image))
+// Kartu hanya menampilkan foto kecil, jadi minta ukuran yang pas dari Unsplash. Foto unggahan dipakai apa adanya.
+const thumb = (image, width) => image.replace('w=800&q=75', `w=${width}&h=${width * 1.5}&q=70`)
+const cardImage = (image) => (image.startsWith('https://images.unsplash.com/')
+  ? { src: thumb(image, 480), srcSet: [240, 360, 480].map((width) => `${thumb(image, width)} ${width}w`).join(', '), sizes: '(max-width: 620px) 118px, 220px' }
+  : { src: image })
 const categoryImage = (category) => starterEvents.find((event) => event.category === category)?.image || genericImage
 
 // Jam kirim; kalau beda hari, tanggalnya ikut ditampilkan. Pesan lama tanpa waktu dibiarkan kosong
@@ -547,14 +552,14 @@ function App() {
 
         <section className="content-grid">
           <div className="feed">
-            {visibleEvents.length ? visibleEvents.map((event) => {
+            {visibleEvents.length ? visibleEvents.map((event, index) => {
               const saved = savedIds.has(event.id)
               const going = goingIds.has(event.id)
               return (
                 <article className="event-card" key={event.id} onClick={(clickEvent) => {
                   if (!clickEvent.target.closest('button')) setDetailEventId(event.id)
                 }}>
-                  <div className="event-image"><img src={event.image} alt={event.title} /><span className="category-tag" data-category={event.category}>{t(event.category)}</span></div>
+                  <div className="event-image"><img {...cardImage(event.image)} alt={event.title} fetchPriority={index === 0 ? 'high' : 'auto'} loading={index < 3 ? 'eager' : 'lazy'} /><span className="category-tag" data-category={event.category}>{t(event.category)}</span></div>
                   <div className="event-body">
                     <div><p className="event-time">{getTimeLabel(event)}</p><div className="event-badges">{getCountdown(event) && <span className="badge-soon">{getCountdown(event)}</span>}{event.capacity && countAttendees(event) >= event.capacity ? <span className="badge-full">{t('Full')}</span> : event.capacity && countAttendees(event) >= event.capacity * 0.8 && <span className="badge-full">{t('Almost full')}</span>}</div><h2><button className="event-title" type="button" onClick={() => setDetailEventId(event.id)}>{event.title}</button></h2><div className="event-location"><MapPin /><span>{event.location}{distanceLabel(event)}</span></div></div>
                     <div className="card-actions">
