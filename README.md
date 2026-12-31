@@ -16,6 +16,9 @@ Aplikasi web untuk menemukan dan membuat acara komunitas di sekitar Jakarta.
 - Buat, ubah, dan hapus acara, lengkap dengan foto dan saran lokasi
 - Simpan acara, ikut atau keluar, dan obrolan per acara
 - Profil sendiri, dua bahasa (Indonesia dan Inggris), tampilan untuk HP dan desktop
+- Tambah acara ke Google Kalender atau unduh berkas `.ics`
+- Riwayat acara buatan sendiri yang sudah selesai
+- Bisa dipasang di layar utama HP dan tetap terbuka saat offline
 
 ## Teknologi
 

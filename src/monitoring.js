@@ -20,3 +20,8 @@ export function startMonitoring() {
 export function track(name, attributes = {}) {
   ready?.then((agent) => agent?.addPageAction(name, attributes))
 }
+
+// Kesalahan yang sudah ditahan ErrorBoundary tidak terlihat oleh New Relic, jadi dilaporkan sendiri
+export function reportError(error, area) {
+  ready?.then((agent) => agent?.noticeError(error, { area }))
+}
