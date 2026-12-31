@@ -60,6 +60,26 @@ npm test
 | `events.js`, `messages.js`, `share.js`, `storage.js` | Aturan acara, isi obrolan, link, dan data tersimpan |
 | `places.js`, `LocationInput` | Pencarian lokasi |
 
+## Server (sedang dibuat)
+
+Folder `server/` berisi API Node.js + PostgreSQL. Aplikasi belum memakainya.
+
+| Alamat | Isi |
+| --- | --- |
+| `GET /events` | Acara yang belum selesai, terdekat dulu |
+| `GET /events/:id` | Satu acara |
+| `GET /health` | Memeriksa server dan database |
+
+```bash
+cd server
+npm install
+cp .env.example .env   # lalu isi DATABASE_URL
+npm run dev
+npm test               # memakai database sementara, bukan Neon
+```
+
+Tabelnya ada di `server/db/001_tabel.sql`.
+
 ## Monitoring (opsional)
 
 Ramein bisa mengirim data kecepatan, error JavaScript, permintaan jaringan, dan pemakaian fitur ke New Relic Browser. Tanpa pengaturan, monitoring mati dan tidak ada yang dikirim.
