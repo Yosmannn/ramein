@@ -1,6 +1,40 @@
-// Tempat populer di Jakarta dan sekitarnya. Muncul tanpa internet, jadi saran tetap ada saat server Photon mati.
+// Kota besar di Indonesia dan tempat populer di Jakarta. Muncul tanpa internet, jadi saran tetap ada saat server Photon mati.
 // Koordinat dari Wikipedia. Format: [nama, wilayah, lat, lng, kata kunci lain]
 const list = [
+  // kota: titiknya pusat kota, jadi jaraknya perkiraan
+  ['Jakarta', 'DKI Jakarta', -6.18, 106.83],
+  ['Jakarta Pusat', 'DKI Jakarta', -6.17, 106.82],
+  ['Jakarta Selatan', 'DKI Jakarta', -6.25, 106.8, 'jaksel'],
+  ['Jakarta Barat', 'DKI Jakarta', -6.2, 106.7, 'jakbar'],
+  ['Jakarta Timur', 'DKI Jakarta', -6.21, 106.94, 'jaktim'],
+  ['Jakarta Utara', 'DKI Jakarta', -6.12, 106.9, 'jakut'],
+  ['Bandung', 'Jawa Barat', -6.90219, 107.61876],
+  ['Bogor', 'Jawa Barat', -6.5978, 106.79926],
+  ['Depok', 'Jawa Barat', -6.40503, 106.81731],
+  ['Bekasi', 'Jawa Barat', -6.23674, 106.99904],
+  ['Cirebon', 'Jawa Barat', -6.73969, 108.55297],
+  ['Tangerang', 'Banten', -6.1703, 106.6403],
+  ['Tangerang Selatan', 'Banten', -6.2889, 106.7181, 'tangsel bsd bintaro'],
+  ['Semarang', 'Jawa Tengah', -6.99, 110.4225],
+  ['Surakarta (Solo)', 'Jawa Tengah', -7.57, 110.82],
+  ['Yogyakarta', 'DI Yogyakarta', -7.80046, 110.39128, 'jogja jogjakarta yogya'],
+  ['Surabaya', 'Jawa Timur', -7.24628, 112.73777],
+  ['Malang', 'Jawa Timur', -7.96893, 112.63273],
+  ['Denpasar', 'Bali', -8.6717, 115.2339],
+  ['Mataram', 'Nusa Tenggara Barat', -8.58286, 116.10981, 'lombok'],
+  ['Medan', 'Sumatera Utara', 3.5894, 98.6739],
+  ['Padang', 'Sumatera Barat', -0.95556, 100.36056],
+  ['Pekanbaru', 'Riau', 0.50917, 101.44528],
+  ['Batam', 'Kepulauan Riau', 1.13, 104.0531],
+  ['Palembang', 'Sumatera Selatan', -2.9833, 104.7644],
+  ['Bandar Lampung', 'Lampung', -5.42897, 105.26114],
+  ['Pontianak', 'Kalimantan Barat', -0.0206, 109.3414],
+  ['Banjarmasin', 'Kalimantan Selatan', -3.31443, 114.59225],
+  ['Balikpapan', 'Kalimantan Timur', -1.23793, 116.85625],
+  ['Samarinda', 'Kalimantan Timur', -0.5022, 117.1536],
+  ['Makassar', 'Sulawesi Selatan', -5.1331, 119.4136],
+  ['Manado', 'Sulawesi Utara', 1.49306, 124.84126],
+  // tempat
   ['Monumen Nasional (Monas)', 'Jakarta Pusat', -6.17539, 106.82714],
   ['Masjid Istiqlal', 'Jakarta Pusat', -6.1698, 106.83092],
   ['Katedral Jakarta', 'Jakarta Pusat', -6.16918, 106.83313, 'gereja'],
@@ -63,8 +97,54 @@ const places = list.map(([name, region, lat, lng, extra = '']) => ({
   label: `${name}, ${region}`,
   coords: [lat, lng],
   name: name.toLowerCase(),
+  names: `${name} ${extra}`.toLowerCase().split(/[\s()]+/).filter(Boolean),
   text: `${name} ${region} ${extra}`.toLowerCase(),
 }))
+
+// Jumlah huruf yang salah, kurang, lebih, atau tertukar di antara dua kata
+function typos(a, b) {
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i])
+  for (let j = 1; j <= b.length; j++) rows[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1)
+    }
+  }
+  return rows[a.length][b.length]
+}
+
+// Bandingkan dengan awal kata, karena pengguna bisa saja belum selesai mengetik ("jakr" -> "jakar...")
+function wordTypos(typed, word) {
+  if (typed[0] !== word[0]) return Infinity
+  const lengths = [typed.length - 1, typed.length, typed.length + 1, word.length]
+  return Math.min(...lengths.map((length) => typos(typed, word.slice(0, length))))
+}
+
+// "Mungkin maksudmu": dipakai kalau pencarian biasa tidak menemukan apa-apa
+export function guessPlaces(query) {
+  const words = query.trim().toLowerCase().split(/[\s,]+/).filter(Boolean)
+  if (!words.some((word) => word.length >= 4)) return []
+  return places
+    .map((place) => {
+      let score = 0
+      const left = [...place.names] // satu kata pada nama hanya boleh dipakai sekali
+      for (const word of words) {
+        const allowed = word.length >= 7 ? 2 : word.length >= 4 ? 1 : 0
+        const scores = left.map((name) => wordTypos(word, name))
+        const best = Math.min(...scores)
+        if (best > allowed) return null
+        left.splice(scores.indexOf(best), 1)
+        // nama yang langsung diawali kata itu lebih mungkin dimaksud
+        score += best * 2 + (wordTypos(word, place.names[0]) === best ? 0 : 1)
+      }
+      return { place, score }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 4)
+    .map(({ place }) => place)
+}
 
 // semua kata harus cocok di awal kata; nama yang diawali teks pencarian didahulukan
 export function findPlaces(query) {
