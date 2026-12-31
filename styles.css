@@ -268,8 +268,6 @@ main { width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 42px 48px; 
 .chat-event-info span:last-child { color: var(--muted); font-size: 11px; }
 .chat-event-info div > span:last-child:empty { display: none; }
 .chat-bottom-tab { position: relative; }
-.bottom-icon-wrap { position: relative; display: grid; }
-.chat-badge { position: absolute; top: -7px; right: -11px; min-width: 17px; height: 17px; border: 2px solid white; border-radius: 9px; background: #e66b51; color: white; display: grid; place-items: center; font-size: 8px; font-weight: 800; }
 .chat-live-dot { width: 10px; height: 10px; flex: 0 0 auto; border: 2px solid white; border-radius: 50%; background: #7cae55; box-shadow: 0 0 0 1px #7cae55; }
 .chat-plan { margin: 10px 12px 4px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .chat-plan-heading { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; background: #f7f7f2; font-size: 12px; font-weight: 800; }

@@ -11,11 +11,11 @@ async function mockNetwork(context) {
 
 // Setiap tes gagal kalau ada error JavaScript, walau tampilannya terlihat benar
 export const test = base.extend({
-  page: async ({ page, context }, use) => {
+  page: async ({ page, context }, run) => {
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     await mockNetwork(context)
-    await use(page)
+    await run(page)
     expect(errors, 'error JavaScript').toEqual([])
   },
 })

@@ -58,3 +58,19 @@ export function readProfile(fallback) {
 
 export const readLanguage = () => (read('local-loop-lang') === 'en' ? 'en' : 'id')
 export const readLastChat = () => { const id = read('local-loop-last-chat'); return isId(id) ? id : null }
+
+export const defaultProfile = {
+  name: 'Tamu',
+  username: 'tamu',
+  photo: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23cbee66'/%3E%3Ccircle cx='20' cy='15' r='7' fill='%23222'/%3E%3Cpath d='M6 40c0-18 28-18 28 0z' fill='%23222'/%3E%3C/svg%3E",
+}
+
+// Menyimpan tanpa membuat aplikasi mati kalau penyimpanan browser penuh atau diblokir
+export function store(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
+}

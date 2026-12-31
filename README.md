@@ -1,5 +1,7 @@
 # Ramein
 
+[![Tes](https://github.com/Yosmannn/ramein/actions/workflows/tests.yml/badge.svg)](https://github.com/Yosmannn/ramein/actions/workflows/tests.yml)
+
 > Ada acara di dekatmu? Ramein!
 
 Aplikasi web untuk menemukan dan membuat acara komunitas di sekitar Jakarta.
@@ -18,6 +20,8 @@ Aplikasi web untuk menemukan dan membuat acara komunitas di sekitar Jakarta.
 - Profil sendiri, dua bahasa (Indonesia dan Inggris), tampilan untuk HP dan desktop
 - Tambah acara ke Google Kalender atau unduh berkas `.ics`
 - Riwayat acara buatan sendiri yang sudah selesai
+- Bagikan acara lewat link: teman bisa langsung melihat, menyimpan, dan ikut
+- Pengingat di dalam aplikasi mulai 3 jam sebelum acara yang diikuti
 - Bisa dipasang di layar utama HP dan tetap terbuka saat offline
 
 ## Teknologi
@@ -34,6 +38,27 @@ npm run dev
 ```
 
 Lalu buka http://localhost:5173.
+
+## Tes otomatis
+
+19 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
+
+```bash
+npx playwright install chromium   # sekali saja
+npm run build
+npm test
+```
+
+## Susunan kode
+
+| Berkas di `src/` | Isi |
+| --- | --- |
+| `App.jsx` | Menyimpan data dan menghubungkan semua bagian |
+| `EventCard`, `EventDetail`, `EventForm` | Kartu, detail, dan formulir acara |
+| `ChatPanel`, `ChatList` | Obrolan |
+| `ProfilePanel`, `Welcome`, `EventReminder` | Profil, layar sambutan, pengingat |
+| `events.js`, `messages.js`, `share.js`, `storage.js` | Aturan acara, isi obrolan, link, dan data tersimpan |
+| `places.js`, `LocationInput` | Pencarian lokasi |
 
 ## Monitoring (opsional)
 
