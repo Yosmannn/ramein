@@ -31,6 +31,7 @@ const id = {
   'You’re offline. Data is saved on this device; location suggestions are limited.': 'Kamu offline. Data tersimpan di perangkat ini; saran lokasi terbatas.',
   'Your event': 'Acaramu', 'No saved events match': 'Tidak ada acara tersimpan yang cocok', 'This event has ended': 'Acara ini sudah selesai', 'Please fill this in.': 'Bagian ini perlu diisi.', 'That time has already passed.': 'Jam itu sudah lewat.',
   'Something went wrong. Your saved data is safe.': 'Ada yang salah. Data yang tersimpan tetap aman.', 'The map could not be loaded. Check your connection.': 'Peta tidak bisa dimuat. Periksa koneksimu.', 'Reload': 'Muat ulang',
+  'Event reminder': 'Pengingat acara', 'Your event starts in {left}': 'Acaramu mulai {left} lagi', 'Your event is on now': 'Acaramu sedang berlangsung', '{n} h': '{n} jam', '{n} min': '{n} menit', 'and {n} more': 'dan {n} acara lain', 'Close reminder': 'Tutup pengingat',
   'Add to calendar': 'Tambah ke kalender', 'Google Calendar': 'Google Kalender', 'iPhone or other': 'iPhone atau lainnya', 'Ended': 'Selesai',
   'Finished events': 'Acara yang sudah selesai', 'Events you create will move here once they end.': 'Acara buatanmu akan pindah ke sini setelah selesai.',
   'Install Ramein': 'Pasang Ramein', 'Open it from your home screen like an app.': 'Buka dari layar utama seperti aplikasi.', 'In Safari, tap Share, then Add to Home Screen.': 'Di Safari, tekan Bagikan, lalu Tambah ke Layar Utama.',

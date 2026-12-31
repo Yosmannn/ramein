@@ -34,7 +34,9 @@ import PhotoInput from './PhotoInput.jsx'
 import { locale, setLanguage, t } from './i18n.js'
 import { monitoringEnabled, track } from './monitoring.js'
 import { expandShortForms } from './places.js'
-import { readChats, readEvents, readIds, readLanguage, readLastChat, readProfile, readVotes } from './storage.js'
+import EventReminder from './EventReminder.jsx'
+import { findReminders, reminderKey } from './reminder.js'
+import { readChats, readDismissed, readEvents, readIds, readLanguage, readLastChat, readProfile, readVotes } from './storage.js'
 import '../styles.css'
 
 const EventMap = lazy(() => import('./EventMap.jsx'))
@@ -208,10 +210,15 @@ function App() {
     return () => query.removeEventListener('change', update)
   }, [])
   useEffect(() => {
-    const timer = window.setInterval(() => setClockTick((tick) => tick + 1), 60000)
-    return () => window.clearInterval(timer)
+    const tick = () => setClockTick((count) => count + 1)
+    const timer = window.setInterval(tick, 60000)
+    // HP menghentikan hitungan saat aplikasi di latar belakang; hitung ulang begitu dibuka lagi
+    document.addEventListener('visibilitychange', tick)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', tick) }
   }, [])
   const [planVotes, setPlanVotes] = useState(readVotes)
+  const [dismissed, setDismissed] = useState(readDismissed)
+  const reminders = findReminders(events.filter((event) => goingIds.has(event.id)), getStart, dismissed)
   const [unreadChats, setUnreadChats] = useState(0)
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine)
   const [toast, setToast] = useState('')
@@ -223,6 +230,7 @@ function App() {
       'local-loop-going': () => setGoingIds(readIds('local-loop-going')),
       'local-loop-chats': () => setChatMessages(readChats()),
       'local-loop-votes': () => setPlanVotes(readVotes()),
+      'local-loop-reminders': () => setDismissed(readDismissed()),
       'local-loop-profile': () => { const next = readProfile(defaultProfile); if (next) { setProfile(next); setWelcome(false) } },
     }
     const onStorage = ({ key, newValue }) => { if (newValue !== null) reload[key]?.() }
@@ -239,6 +247,7 @@ function App() {
   useEffect(() => persist('local-loop-events', events), [events])
   useEffect(() => persist('local-loop-saved', [...savedIds]), [savedIds])
   useEffect(() => persist('local-loop-going', [...goingIds]), [goingIds])
+  useEffect(() => persist('local-loop-reminders', dismissed), [dismissed])
   useEffect(() => {
     if (lastChatEventId !== null) persist('local-loop-last-chat', lastChatEventId)
   }, [lastChatEventId])
@@ -609,6 +618,11 @@ function App() {
 
       <main inert={sheetOpen}>
         {isOffline && <div className="offline-banner" role="status"><WifiOff /> {t('You’re offline. Data is saved on this device; location suggestions are limited.')}</div>}
+        {reminders.length > 0 && (
+          <EventReminder reminder={reminders[0]} others={reminders.length - 1} time={getTimeLabel(reminders[0].event)}
+            onOpen={() => { track('reminder_opened', { started: reminders[0].started }); setDetailEventId(reminders[0].event.id) }}
+            onDismiss={() => setDismissed((current) => [...current, reminderKey(reminders[0].event, reminders[0].start)].slice(-50))} />
+        )}
         <div className="main-map-background" aria-hidden="true" />
         <div className="main-map-wash" aria-hidden="true" />
         <section className="discovery-header">
