@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bookmark,
   CalendarDays,
+  CalendarPlus,
   ChevronDown,
   ChevronRight,
   Check,
@@ -25,6 +26,9 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
+import { downloadCalendarFile, googleCalendarUrl } from './calendar.js'
+import ErrorBoundary from './ErrorBoundary.jsx'
+import InstallApp from './InstallApp.jsx'
 import LocationInput from './LocationInput.jsx'
 import PhotoInput from './PhotoInput.jsx'
 import { locale, setLanguage, t } from './i18n.js'
@@ -285,6 +289,9 @@ function App() {
     if (sortBy === 'near') return (getKm(a, origin) - getKm(b, origin)) || 0
     return getStart(a) - getStart(b)
   })
+
+  // acara bawaan selalu berulang, jadi riwayat hanya berisi acara buatan pengguna
+  const history = events.filter((event) => !isStarter(event.id) && isPast(event)).sort((a, b) => getStart(b) - getStart(a))
 
   const hasSaved = events.some((event) => savedIds.has(event.id) && !isPast(event))
 
@@ -610,9 +617,11 @@ function App() {
             <div className="map-toolbar"><span><Map /> {t('Map view')}</span></div>
             <div className="map-canvas">
               {(wideScreen || mapOpen) && (
+                <ErrorBoundary area="map" message={t('The map could not be loaded. Check your connection.')}>
                 <Suspense fallback={<p className="map-loading">{t('Loading map…')}</p>}>
                   <EventMap events={visibleEvents.map((e) => ({ ...e, count: countAttendees(e) }))} onSelect={setDetailEventId} />
                 </Suspense>
+                </ErrorBoundary>
               )}
             </div>
           </aside>
@@ -685,6 +694,17 @@ function App() {
             </form>
           )}
           <div className="profile-stats"><div><strong>{goingIds.size}</strong><span>{t('Joined')}</span></div><div><strong>{savedIds.size}</strong><span>{t('Saved')}</span></div><div><strong>{events.length}</strong><span>{t('Local events')}</span></div></div>
+          <InstallApp />
+          <section className="history" aria-labelledby="history-title">
+            <h3 id="history-title">{t('Finished events')}</h3>
+            {history.length ? <ul>{history.map((event) => (
+              <li key={event.id}><button type="button" onClick={() => { setProfileOpen(false); setDetailEventId(event.id) }}>
+                <img src={cardImage(event.image).src} alt="" loading="lazy" />
+                <span><strong>{event.title}</strong><small>{getStart(event).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })} · {event.location}</small></span>
+                <ChevronRight />
+              </button></li>
+            ))}</ul> : <p>{t('Events you create will move here once they end.')}</p>}
+          </section>
         </aside>
         </>
       )}
@@ -693,6 +713,7 @@ function App() {
         const detailEvent = events.find((event) => event.id === detailEventId)
         if (!detailEvent) return null
         const detailGoing = goingIds.has(detailEvent.id)
+        const ended = isPast(detailEvent)
         return (
           <aside className="event-detail-panel" aria-label={t('Event details')}>
             <button className="detail-close" type="button" onClick={() => setDetailEventId(null)} aria-label={t('Close event details')}><X /></button>
@@ -700,15 +721,24 @@ function App() {
             <div className="detail-content">
               <span className="detail-category">{t(detailEvent.category)}</span>
               <h2>{detailEvent.title}</h2>
-              <div className="detail-meta"><CalendarDays /><span>{getTimeLabel(detailEvent)}</span></div>
+              <div className="detail-meta"><CalendarDays /><span>{getTimeLabel(detailEvent)}{ended && <em className="ended-label">{t('Ended')}</em>}</span></div>
               <div className="detail-meta"><MapPin /><span>{detailEvent.location}{distanceLabel(detailEvent)}{detailEvent.lat ? ` ${t('from {place}', { place: area || t('central Jakarta') })}` : ''}</span></div>
               <p className="detail-description">{detailEvent.description || t('Meet neighbors for an easy group activity. Plans and updates will be shared in the event chat.')}</p>
               <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(detailEvent.id) ? 'M' : [...profile.name][0].toUpperCase()}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(detailEvent.id) ? 'Maya' : t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
               <div className="detail-attendees"><strong>{countAttendees(detailEvent)}{detailEvent.capacity ? ` / ${detailEvent.capacity}` : ''} {t('people')}</strong><div className="detail-faces">{isStarter(detailEvent.id) ? <><span>M</span><span>L</span><span>J</span></> : detailGoing && <span>{[...profile.name][0].toUpperCase()}</span>}</div></div>
               <div className="detail-actions">
                 <button className="detail-chat" type="button" onClick={() => detailGoing ? (() => { setLastChatEventId(detailEvent.id); setChatEventId(detailEvent.id) })() : showToast(t('Join this event to open the group chat'))}><MessageCircle /> {t('Chat')}</button>
-                {!(isHost(detailEvent.id) && detailGoing) && <button className={`detail-going ${detailGoing ? 'going' : ''}`} type="button" onClick={() => toggleGoing(detailEvent)}>{detailGoing ? t('Leave event') : t('Join in!')}</button>}
+                {!ended && !(isHost(detailEvent.id) && detailGoing) && <button className={`detail-going ${detailGoing ? 'going' : ''}`} type="button" onClick={() => toggleGoing(detailEvent)}>{detailGoing ? t('Leave event') : t('Join in!')}</button>}
               </div>
+              {!ended && (
+                <details className="detail-calendar">
+                  <summary><CalendarPlus /> {t('Add to calendar')}</summary>
+                  <div>
+                    <a href={googleCalendarUrl(detailEvent, getStart(detailEvent))} target="_blank" rel="noreferrer" onClick={() => track('calendar_added', { type: 'google' })}>{t('Google Calendar')}</a>
+                    <button type="button" onClick={() => { downloadCalendarFile(detailEvent, getStart(detailEvent)); track('calendar_added', { type: 'file' }) }}>{t('iPhone or other')}</button>
+                  </div>
+                </details>
+              )}
               {!isStarter(detailEvent.id) && (
                 <div className="detail-owner-actions">
                   <button type="button" onClick={() => openEdit(detailEvent.id)}><Pencil /> {t('Edit')}</button>
