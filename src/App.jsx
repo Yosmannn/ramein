@@ -36,6 +36,7 @@ import { monitoringEnabled, track } from './monitoring.js'
 import { expandShortForms } from './places.js'
 import EventReminder from './EventReminder.jsx'
 import { findReminders, reminderKey } from './reminder.js'
+import { eventUrl, takeSharedEvent } from './share.js'
 import { readChats, readDismissed, readEvents, readIds, readLanguage, readLastChat, readProfile, readVotes } from './storage.js'
 import '../styles.css'
 
@@ -57,7 +58,7 @@ const seedMessages = {
 }
 const isStarter = (id) => id <= 4
 // semua acara selain acara bawaan dibuat oleh pengguna ini
-const isHost = (id) => !isStarter(id)
+const isHost = (event) => !isStarter(event.id) && !event.from // from: nama pengirim, hanya ada di acara dari link
 
 // Gambar bawaan per kategori, dipakai kalau tidak ada foto yang diupload
 const genericImage = 'https://images.unsplash.com/photo-1681641092941-b1acee507ee0?auto=format&fit=crop&w=800&q=75'
@@ -160,6 +161,9 @@ const todayValue = (addDays = 0) => new Date(Date.now() + addDays * 86400000).to
 // foto dan isi acara bawaan selalu memakai versi terbaru
 const loadEvents = () => readEvents(starterEvents).map((event) => starterEvents.find((starter) => starter.id === event.id) || (isOldDefault(event.image) ? { ...event, image: categoryImage(event.category) } : event))
 
+// dibaca sebelum layar pertama digambar dan sebelum monitoring mulai
+const firstLink = takeSharedEvent()
+
 function App() {
   const [events, setEvents] = useState(loadEvents)
   const [savedIds, setSavedIds] = useState(() => readIds('local-loop-saved'))
@@ -189,6 +193,8 @@ function App() {
   const chatScroll = useRef(null)
   const [receiptMessageIndex, setReceiptMessageIndex] = useState(null)
   const [detailEventId, setDetailEventId] = useState(null)
+  // acara dari link, belum masuk daftar sampai disimpan atau diikuti
+  const [linkEvent, setLinkEvent] = useState(null)
   const [profileOpen, setProfileOpen] = useState(false)
   const [profile, setProfile] = useState(() => readProfile(defaultProfile) || defaultProfile)
   const [profileEditing, setProfileEditing] = useState(false)
@@ -325,6 +331,30 @@ function App() {
     if (chatScroll.current) chatScroll.current.scrollTop = chatScroll.current.scrollHeight
   }, [chatEventId, messageCount])
 
+  const keepLinkEvent = (event) => {
+    setEvents((current) => (current.some((item) => item.id === event.id) ? current : [event, ...current]))
+  }
+  const openLink = (shared) => {
+    if (shared === undefined) return false
+    if (shared === null) {
+      showToast(t('This event link is incomplete. Ask for the link again.'))
+      return true
+    }
+    const known = events.find((event) => event.id === shared.id)
+    const incoming = { ...shared, image: categoryImage(shared.category) }
+    if (!known) setLinkEvent(incoming)
+    // penyelenggara mengubah acaranya lalu membagikan link baru
+    else if (known.from && shared.rev > known.rev) {
+      setEvents((current) => current.map((event) => (event.id === shared.id ? incoming : event)))
+      showToast(t('Event details were updated'))
+    }
+    closePanels()
+    setDetailEventId(shared.id)
+    track('link_opened', { known: Boolean(known) })
+    return true
+  }
+  useEffect(() => { openLink(firstLink) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleSaved = (id) => {
     setSavedIds((current) => {
       const next = new Set(current)
@@ -360,6 +390,7 @@ function App() {
       setDetailEventId(null)
       showToast(t('You left this event'))
     } else {
+      if (event.from) keepLinkEvent(event)
       next.add(event.id)
       track('event_joined', { category: event.category, starter: isStarter(event.id) })
       setLastChatEventId(event.id)
@@ -373,12 +404,14 @@ function App() {
 
   const shareEvent = async (event) => {
     const text = `${event.title} - ${getTimeLabel(event)} ${t('at')} ${event.location}`
+    const url = eventUrl(event, profile.name)
     try {
-      if (navigator.share) await navigator.share({ title: event.title, text })
+      if (navigator.share) await navigator.share({ title: event.title, text, ...(url && { url }) })
       else {
-        await navigator.clipboard.writeText(text)
-        showToast(t('Event details copied'))
+        await navigator.clipboard.writeText(`${text}\n${url}`.trim())
+        showToast(t(url ? 'Event link copied' : 'Event details copied'))
       }
+      track('event_shared', { starter: isStarter(event.id) })
     } catch (error) {
       if (error.name !== 'AbortError') showToast(t('Could not share this event'))
     }
@@ -447,6 +480,8 @@ function App() {
   }
   // Tombol Kembali di HP menutup panel yang terbuka, bukan langsung keluar dari aplikasi
   const layerOpen = sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
+  const openLinkRef = useRef(() => false)
+  openLinkRef.current = openLink
   const goBack = useRef(() => {})
   goBack.current = () => {
     if (window.history.state?.panel) return
@@ -471,7 +506,11 @@ function App() {
     backUsed.current = true
   }, [layerOpen, backCount])
   useEffect(() => {
-    const onBack = () => goBack.current()
+    const onBack = () => {
+      // link acara yang dibuka saat Ramein sudah terbuka juga sampai ke sini
+      if (openLinkRef.current(takeSharedEvent())) setBackCount((count) => count + 1)
+      else goBack.current()
+    }
     window.addEventListener('popstate', onBack)
     return () => window.removeEventListener('popstate', onBack)
   }, [])
@@ -580,7 +619,7 @@ function App() {
 
     if (editingEvent) {
       setEvents((current) => current.map((item) => item.id === editingEvent.id
-        ? { ...item, image, lat, lng, title, category, location, capacity, description, date: date || '', clock: time, time: `Today, ${timeLabel}` }
+        ? { ...item, rev: Date.now(), image, lat, lng, title, category, location, capacity, description, date: date || '', clock: time, time: `Today, ${timeLabel}` }
         : item))
       closeSheet()
       showToast(t('Event updated'))
@@ -659,7 +698,7 @@ function App() {
                         <button className={`icon-button ${saved ? 'saved' : ''}`} type="button" onClick={() => toggleSaved(event.id)} aria-label={t(saved ? 'Unsave event' : 'Save event')}><Bookmark /></button>
                         {going && <button className="icon-button chat-event-button" type="button" onClick={() => { setLastChatEventId(event.id); setChatEventId((current) => current === event.id ? null : event.id) }} aria-label={t('Open event chat')}><MessageCircle /></button>}
                       </div>
-                      {isHost(event.id) && going ? <span className="host-label">{t('Your event')}</span> : <button className={`going-button ${going ? 'going' : ''}`} type="button" onClick={() => toggleGoing(event)}>{going ? t('Leave') : t('Join in!')}</button>}
+                      {isHost(event) && going ? <span className="host-label">{t('Your event')}</span> : <button className={`going-button ${going ? 'going' : ''}`} type="button" onClick={() => toggleGoing(event)}>{going ? t('Leave') : t('Join in!')}</button>}
                     </div>
                   </div>
                 </article>
@@ -764,8 +803,10 @@ function App() {
       )}
 
       {detailEventId !== null && (() => {
-        const detailEvent = events.find((event) => event.id === detailEventId)
+        const known = events.find((event) => event.id === detailEventId)
+        const detailEvent = known || (linkEvent?.id === detailEventId ? linkEvent : null)
         if (!detailEvent) return null
+        const hostInitial = [...(detailEvent.from || profile.name)][0].toUpperCase()
         const detailGoing = goingIds.has(detailEvent.id)
         const ended = isPast(detailEvent)
         return (
@@ -778,12 +819,13 @@ function App() {
               <div className="detail-meta"><CalendarDays /><span>{getTimeLabel(detailEvent)}{ended && <em className="ended-label">{t('Ended')}</em>}</span></div>
               <div className="detail-meta"><MapPin /><span>{detailEvent.location}{distanceLabel(detailEvent)}{detailEvent.lat ? ` ${t('from {place}', { place: area || t('central Jakarta') })}` : ''}</span></div>
               <p className="detail-description">{detailEvent.description || t('Meet neighbors for an easy group activity. Plans and updates will be shared in the event chat.')}</p>
-              <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(detailEvent.id) ? 'M' : [...profile.name][0].toUpperCase()}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(detailEvent.id) ? 'Maya' : t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
-              <div className="detail-attendees"><strong>{countAttendees(detailEvent)}{detailEvent.capacity ? ` / ${detailEvent.capacity}` : ''} {t('people')}</strong><div className="detail-faces">{isStarter(detailEvent.id) ? <><span>M</span><span>L</span><span>J</span></> : detailGoing && <span>{[...profile.name][0].toUpperCase()}</span>}</div></div>
+              <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(detailEvent.id) ? 'M' : hostInitial}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(detailEvent.id) ? 'Maya' : detailEvent.from || t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
+              <div className="detail-attendees"><strong>{countAttendees(detailEvent)}{detailEvent.capacity ? ` / ${detailEvent.capacity}` : ''} {t('people')}</strong><div className="detail-faces">{isStarter(detailEvent.id) ? <><span>M</span><span>L</span><span>J</span></> : <>{detailEvent.from && <span>{hostInitial}</span>}{detailGoing && <span>{[...profile.name][0].toUpperCase()}</span>}</>}</div></div>
               <div className="detail-actions">
                 <button className="detail-chat" type="button" onClick={() => detailGoing ? (() => { setLastChatEventId(detailEvent.id); setChatEventId(detailEvent.id) })() : showToast(t('Join this event to open the group chat'))}><MessageCircle /> {t('Chat')}</button>
-                {!ended && !(isHost(detailEvent.id) && detailGoing) && <button className={`detail-going ${detailGoing ? 'going' : ''}`} type="button" onClick={() => toggleGoing(detailEvent)}>{detailGoing ? t('Leave event') : t('Join in!')}</button>}
+                {!ended && !(isHost(detailEvent) && detailGoing) && <button className={`detail-going ${detailGoing ? 'going' : ''}`} type="button" onClick={() => toggleGoing(detailEvent)}>{detailGoing ? t('Leave event') : t('Join in!')}</button>}
               </div>
+              {detailEvent.from && !ended && <p className="link-note">{t('{name} can’t see that you joined yet. Let them know directly.', { name: detailEvent.from })}</p>}
               {!ended && (
                 <details className="detail-calendar">
                   <summary><CalendarPlus /> {t('Add to calendar')}</summary>
@@ -793,9 +835,14 @@ function App() {
                   </div>
                 </details>
               )}
-              {!isStarter(detailEvent.id) && (
+              {!known && !ended && (
                 <div className="detail-owner-actions">
-                  <button type="button" onClick={() => openEdit(detailEvent.id)}><Pencil /> {t('Edit')}</button>
+                  <button type="button" onClick={() => { keepLinkEvent(detailEvent); toggleSaved(detailEvent.id) }}><Bookmark /> {t('Save event')}</button>
+                </div>
+              )}
+              {known && !isStarter(detailEvent.id) && (
+                <div className="detail-owner-actions">
+                  {isHost(detailEvent) && <button type="button" onClick={() => openEdit(detailEvent.id)}><Pencil /> {t('Edit')}</button>}
                   <button type="button" className="danger" onClick={() => deleteEvent(detailEvent)}><Trash2 /> {t('Delete')}</button>
                 </div>
               )}
@@ -852,6 +899,7 @@ function App() {
             <button className="lang-toggle" type="button" onClick={() => setLang(lang === 'id' ? 'en' : 'id')} aria-label="Ganti bahasa / Change language"><span className={lang === 'id' ? 'on' : ''}>ID</span><span className={lang === 'en' ? 'on' : ''}>EN</span></button>
             <span className="welcome-emoji" aria-hidden="true">🎉</span>
             <h2 id="welcome-title">{t('Welcome to Ramein')}</h2>
+            {linkEvent && <p className="welcome-invite">{t('{name} invited you to {title}', { name: linkEvent.from, title: linkEvent.title })}</p>}
             <p>{t('What should we call you?')}</p>
             <input name="name" type="text" maxLength={30} placeholder={t('Your name')} aria-label={t('Your name')} autoFocus required />
             <PhotoInput hint={t('If empty, the default photo is used.')} />
