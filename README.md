@@ -69,6 +69,8 @@ Folder `server/` berisi API Node.js + PostgreSQL. Aplikasi belum memakainya.
 | `GET /events` | Acara yang belum selesai, terdekat dulu |
 | `GET /events/:id` | Satu acara |
 | `POST /events` | Membuat acara (harus masuk) |
+| `POST`, `DELETE /events/:id/join` | Ikut dan keluar acara (harus masuk) |
+| `GET /events/:id/participants` | Nama peserta (harus masuk) |
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | Daftar, masuk, keluar |
 | `GET /auth/me` | Siapa yang sedang masuk |
 | `GET /health` | Memeriksa server dan database |
