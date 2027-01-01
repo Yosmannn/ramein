@@ -50,5 +50,5 @@ test('urutkan terdekat tanpa lokasi membuka pilihan lokasi, dan Kembali menutupn
   await expect(sheet(page)).toBeVisible()
   await page.evaluate(() => history.back())
   await expect(sheet(page)).toHaveCount(0)
-  await expect(page.locator('.event-card')).toHaveCount(4)
+  await expect(page.locator('.event-card')).toHaveCount(5)
 })

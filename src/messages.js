@@ -1,12 +1,13 @@
 // Isi obrolan: pesan contoh, nama pengirim, dan jam kirim
 import { locale, t } from './i18n.js'
 
-// Pesan contoh hanya untuk 4 event bawaan (id 1-4)
+// Pesan contoh hanya untuk acara bawaan
 const seedMessages = {
   1: { author: 'Maya', text: 'I’ll meet everyone near the entrance at 6:30.' },
   2: { author: 'Nina', text: 'Bringing mats for anyone who needs one!' },
   3: { author: 'Theo', text: 'Should we bring aprons or are they provided?' },
   4: { author: 'Sam', text: 'Let’s meet near the east side first.' },
+  5: { author: 'Raka', text: 'I’ll bring two extra controllers.' },
 }
 
 // Pesan contoh selalu di atas, lalu pesan yang tersimpan

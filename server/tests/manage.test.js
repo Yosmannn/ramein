@@ -107,3 +107,8 @@ test('nama akun bisa diganti oleh pemiliknya, dan terlihat di acaranya', async (
   assert.equal((await call('PUT', '/auth/me', { token: token.budi, body: { name: 'Budi Baru' } })).body.name, 'Budi Baru')
   assert.equal((await call('GET', `/events/${id}`)).body.host, 'Budi Baru')
 })
+
+test('acara game bisa diterbitkan', async () => {
+  const event = await create('budi', { title: 'Mabar', category: 'Games' })
+  assert.equal(event.category, 'Games')
+})

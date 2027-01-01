@@ -3,16 +3,17 @@ import { locale, t } from './i18n.js'
 import { readEvents } from './storage.js'
 
 // urutannya dipakai di link acara: tambahkan yang baru di akhir, jangan diubah
-export const categories = ['Outdoors', 'Fitness', 'Arts', 'Food', 'Social']
+export const categories = ['Outdoors', 'Fitness', 'Arts', 'Food', 'Social', 'Games']
 
 const starterEvents = [
   { id: 1, title: 'Golden hour walk at GBK', category: 'Outdoors', time: 'Today, 6:30 PM', location: 'Gelora Bung Karno, Senayan', attendees: 8, lat: -6.2186, lng: 106.8019, capacity: 10, image: 'https://images.unsplash.com/photo-1758613171826-94fe6df8fd44?auto=format&fit=crop&w=800&q=75' },
   { id: 2, title: 'Easy yoga in the park', category: 'Fitness', time: 'Tomorrow, 8:00 AM', location: 'Taman Suropati, Menteng', attendees: 12, lat: -6.1995, lng: 106.8326, capacity: 20, image: 'https://images.unsplash.com/photo-1758274535230-3641d0632878?auto=format&fit=crop&w=800&q=75' },
   { id: 3, title: 'Clay & coffee: beginner pottery', category: 'Arts', time: 'Sat, 11:00 AM', location: 'Clay studio, Kemang', attendees: 6, lat: -6.2607, lng: 106.8143, capacity: 8, image: 'https://images.unsplash.com/photo-1764507768797-5b7de6eedcb7?auto=format&fit=crop&w=800&q=75' },
   { id: 4, title: 'Saturday night street food market', category: 'Food', time: 'Sat, 5:00 PM', location: 'Blok M, Jakarta Selatan', attendees: 24, lat: -6.2444, lng: 106.7991, capacity: 30, image: 'https://images.unsplash.com/photo-1552538962-40822613a09d?auto=format&fit=crop&w=800&q=75' },
+  { id: 5, title: 'Mabar & mini tournament', category: 'Games', time: 'Sat, 7:00 PM', location: 'Game center, Tebet', attendees: 9, lat: -6.2261, lng: 106.8561, capacity: 16, image: 'https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?auto=format&fit=crop&w=800&q=75' },
 ]
 
-export const isStarter = (id) => id >= 1 && id <= 4
+export const isStarter = (id) => id >= 1 && id <= 5
 // acara bawaan dan acara dari link bukan milik pengguna ini
 export const isHost = (event) => !isStarter(event.id) && !event.from // from: nama pengirim, hanya ada di acara dari link
 

@@ -38,6 +38,6 @@ for (const [name, hash] of Object.entries({
     await page.goto('about:blank')
     await page.goto(`/#acara=${hash}`)
     await expect(page.locator('.toast')).toContainText('tidak lengkap')
-    await expect(page.locator('.event-card')).toHaveCount(4)
+    await expect(page.locator('.event-card')).toHaveCount(5)
   })
 }
