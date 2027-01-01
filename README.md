@@ -41,7 +41,7 @@ Lalu buka http://localhost:5173.
 
 ## Tes otomatis
 
-19 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
+34 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
 
 ```bash
 npx playwright install chromium   # sekali saja
@@ -55,7 +55,9 @@ npm test
 | --- | --- |
 | `App.jsx` | Menyimpan data dan menghubungkan semua bagian |
 | `EventCard`, `EventDetail`, `EventForm` | Kartu, detail, dan formulir acara |
-| `ChatPanel`, `ChatList` | Obrolan |
+| `ChatPanel`, `ChatList` | Obrolan acara contoh dan daftar obrolan |
+| `LiveChat`, `useLiveChat.js` | Obrolan bersama lewat server |
+| `AccountSheet`, `useServer.js`, `api.js`, `remote.js` | Akun dan acara di server |
 | `ProfilePanel`, `Welcome`, `EventReminder` | Profil, layar sambutan, pengingat |
 | `events.js`, `messages.js`, `share.js`, `storage.js` | Aturan acara, isi obrolan, link, dan data tersimpan |
 | `places.js`, `LocationInput` | Pencarian lokasi |
@@ -102,7 +104,8 @@ Yang tidak dikirim: nama, foto, judul acara, isi obrolan, dan teks lokasi. Cooki
 
 ## Batasan (masih prototype)
 
-- Belum ada server atau akun. Semua data tersimpan di browser masing-masing, jadi acara dan obrolan tidak terlihat oleh orang lain.
+- Acara yang dibuat tanpa akun hanya tersimpan di browser itu. Acara contoh dan obrolannya juga tidak terlihat oleh orang lain.
+- Belum ada lupa password, konfirmasi email, pemberitahuan pesan baru saat aplikasi ditutup, dan foto unggahan untuk acara di server.
 - Acara contoh dan jumlah peserta adalah data tiruan. Jarak dihitung garis lurus dari pusat Jakarta atau daerah yang dipilih.
 - Tombol Report hanya menampilkan pesan, dan lampiran obrolan hanya menyimpan nama file.
 - Saran lokasi khusus Indonesia. Tempat populer di Jakarta, semua kecamatan di Indonesia, dan kelurahan di Jabodetabek tersedia tanpa server, termasuk koreksi salah ketik ("jakr" menjadi Jakarta) dan singkatan ("mlg" menjadi Malang); tempat lain dicari lewat server Photon, jadi teks yang diketik dikirim ke sana.

@@ -79,6 +79,7 @@ export function useServer({ onSignedOut }) {
   return {
     session,
     events,
+    call,
     unreachable,
     signIn: async (mode, body) => changeSession(await request('POST', `/auth/${mode}`, { body })),
     signOut: async (everywhere) => {

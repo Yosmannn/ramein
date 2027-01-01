@@ -689,3 +689,12 @@ h1, h2 { color: var(--ink); }
 .account-box svg { width: 16px; }
 .badge-where { background: #e9ebe4; color: #4b4f45; }
 .detail-actions > button:only-child, .detail-secondary-actions > button:only-child { grid-column: 1 / -1; width: 100%; }
+
+/* Obrolan di server */
+.live-chat .chat-composer { grid-template-columns: 1fr 38px; }
+.live-chat .chat-bubble { cursor: auto; user-select: text; white-space: pre-wrap; }
+.chat-live-dot.waiting { background: #c9a227; }
+.chat-empty { margin: auto; color: #5f6359; font-size: 13px; text-align: center; }
+.chat-failed { display: inline-flex; align-items: center; justify-self: end; gap: 5px; min-height: 32px; padding: 0; border: 0; background: none; color: #9b1c12; font: inherit; font-size: 12px; font-weight: 700; }
+.chat-failed svg { width: 14px; height: 14px; }
+.live-chat .chat-message.mine .chat-bubble { justify-self: end; }
