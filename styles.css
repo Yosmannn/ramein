@@ -741,5 +741,6 @@ button.location-button { max-width: 100%; text-align: left; cursor: pointer; }
 .chat-item.unread .chat-item-text > span { color: var(--ink); font-weight: 800; }
 
 /* Dibaca oleh */
-.live-chat button.chat-bubble { border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.live-chat .chat-bubble { font-family: inherit; font-size: 15px; line-height: 1.4; }
+.live-chat button.chat-bubble { cursor: pointer; }
 .chat-readers { justify-self: end; max-width: 100%; color: #4b4f45; font-size: 12px; text-align: right; overflow-wrap: anywhere; }

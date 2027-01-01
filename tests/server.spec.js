@@ -209,6 +209,8 @@ test('dua HP saling mengobrol tanpa memuat ulang', async ({ page, browser }) => 
   await expect(page.locator('.chat-message.theirs')).toContainText('halo Budi')
   await expect(page.locator('.chat-message')).toHaveCount(2)
   await expect(page.locator('.chat-message.mine').getByLabel('Dibaca semua')).toBeVisible()
+  const sizes = await page.locator('.chat-bubble').evaluateAll((bubbles) => bubbles.map((bubble) => getComputedStyle(bubble).fontSize))
+  expect(new Set(sizes).size, 'huruf pesan semua orang sama besar').toBe(1)
   await context.close()
 })
 
