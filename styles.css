@@ -570,8 +570,8 @@ h1, h2 { color: var(--ink); }
 
 /* pilih daerah dan urutan */
 .location-button, .filter-more { position: relative; cursor: pointer; }
-.location-button select, .filter-more select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 14px; }
-.location-button:focus-within, .filter-more:focus-within { outline: 2px solid var(--ink); }
+.filter-more select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 14px; }
+.location-button:focus-visible, .filter-more:focus-within { outline: 2px solid var(--ink); }
 .filter-more { display: grid; place-items: center; }
 
 /* layar sambutan */
@@ -710,3 +710,19 @@ h1, h2 { color: var(--ink); }
 .google-or::before, .google-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .account-privacy { margin: 12px 0 0; text-align: center; font-size: 12px; }
 .account-privacy a { color: #45591f; }
+
+/* Pilih lokasi */
+button.location-button { max-width: 100%; text-align: left; cursor: pointer; }
+.location-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.discovery-header > div { min-width: 0; }
+.place-sheet { min-height: min(560px, 80vh); align-content: start; }
+.place-near { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 14px; border: 0; border-radius: 8px; background: var(--lime); color: var(--ink); font: inherit; font-weight: 800; }
+.place-near svg { width: 18px; }
+.place-sheet small { display: block; margin-top: 6px; color: #5f6359; font-size: 12px; line-height: 1.5; }
+.place-search { display: grid; gap: 6px; margin: 18px 0 8px; font-size: 13px; font-weight: 700; }
+.place-search input { min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 16px; }
+.place-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.place-quick button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; }
+.place-quick button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.place-sheet .location-list button { min-height: 44px; font-size: 14px; color: var(--ink); }
+.empty-all { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 8px; background: none; color: var(--ink); font: inherit; font-weight: 700; }

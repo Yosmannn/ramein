@@ -14,7 +14,7 @@ Aplikasi web untuk menemukan dan membuat acara komunitas di sekitar Jakarta.
 ## Fitur
 
 - Cari acara, filter kategori, urutkan (paling cepat mulai, terdekat, paling ramai)
-- Pilih daerah (radius 3 km) dan lihat acara di peta
+- Lihat acara dalam 15 km dari posisimu atau dari kota yang kamu cari, di daftar atau di peta
 - Buat, ubah, dan hapus acara, lengkap dengan foto dan saran lokasi
 - Simpan acara, ikut atau keluar, dan obrolan per acara
 - Profil sendiri, dua bahasa (Indonesia dan Inggris), tampilan untuk HP dan desktop
@@ -41,7 +41,7 @@ Lalu buka http://localhost:5173.
 
 ## Tes otomatis
 
-38 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
+42 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
 
 ```bash
 npx playwright install chromium   # sekali saja
@@ -55,6 +55,7 @@ npm test
 | --- | --- |
 | `App.jsx` | Menyimpan data dan menghubungkan semua bagian |
 | `EventCard`, `EventDetail`, `EventForm` | Kartu, detail, dan formulir acara |
+| `PlaceSheet`, `location.js`, `usePlaceSearch.js` | Pilih lokasi, posisi HP, dan pencarian tempat |
 | `ChatPanel`, `ChatList` | Obrolan acara contoh dan daftar obrolan |
 | `LiveChat`, `useLiveChat.js` | Obrolan bersama lewat server |
 | `AccountSheet`, `GoogleButton`, `useServer.js`, `api.js`, `remote.js` | Akun dan acara di server |
@@ -107,7 +108,7 @@ Yang tidak dikirim: nama, foto, judul acara, isi obrolan, dan teks lokasi. Cooki
 
 - Acara yang dibuat tanpa akun hanya tersimpan di browser itu. Acara contoh dan obrolannya juga tidak terlihat oleh orang lain.
 - Belum ada lupa password, konfirmasi email, pemberitahuan pesan baru saat aplikasi ditutup, dan foto unggahan untuk acara di server.
-- Acara contoh dan jumlah peserta adalah data tiruan. Jarak dihitung garis lurus dari pusat Jakarta atau daerah yang dipilih.
+- Acara contoh dan jumlah peserta adalah data tiruan. Jarak dihitung garis lurus dari posisi atau daerah yang dipilih.
 - Tombol Report hanya menampilkan pesan, dan lampiran obrolan hanya menyimpan nama file.
 - Saran lokasi khusus Indonesia. Tempat populer di Jakarta, semua kecamatan di Indonesia, dan kelurahan di Jabodetabek tersedia tanpa server, termasuk koreksi salah ketik ("jakr" menjadi Jakarta) dan singkatan ("mlg" menjadi Malang); tempat lain dicari lewat server Photon, jadi teks yang diketik dikirim ke sana.
 - Kalau Photon sedang mati, lokasi di luar daftar bawaan diketik manual dan tidak muncul di peta.

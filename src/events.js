@@ -43,9 +43,9 @@ export function getCountdown(event) {
 // Label waktu dihitung dari tanggal event, bukan selalu "Today"
 const localTime = (label, clock) => (locale() === 'id-ID' ? label.replace(/\d{1,2}[:.]\d{2}\s*[AP]M/i, clock.replace(':', '.')) : label)
 
-// pusat perkiraan tiap daerah; acara dalam radius 3 km dianggap "di sekitar" daerah itu
+// pilihan cepat di layar lokasi, dengan pusat perkiraannya
 export const areas = { Senayan: [-6.2241, 106.8044], Menteng: [-6.1964, 106.8324], Kemang: [-6.2607, 106.8143], 'Blok M': [-6.2444, 106.7991], 'Kelapa Gading': [-6.1607, 106.9056], Grogol: [-6.1623, 106.7896] }
-export const cityCenter = [-6.1754, 106.8272]
+export const NEAR_KM = 15 // acara dalam jarak ini dianggap di sekitar lokasi yang dipilih
 export const getKm = (event, [lat, lng]) => {
   if (!event.lat) return Infinity
   const rad = Math.PI / 180
@@ -53,7 +53,7 @@ export const getKm = (event, [lat, lng]) => {
 }
 
 // acara tanpa koordinat tidak menampilkan jarak
-export const distanceLabel = (event, origin) => (event.lat ? ` · ${getKm(event, origin).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km` : '')
+export const distanceLabel = (event, origin) => (event.lat && origin ? ` · ${getKm(event, origin).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km` : '')
 
 export function getTimeLabel(event) {
   if (!event.date) return localTime(event.time.replace(/^(Today|Tomorrow|Sat)/, (word) => t(word)), getClock(event))

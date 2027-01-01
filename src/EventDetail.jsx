@@ -7,7 +7,7 @@ import { track } from './monitoring.js'
 const initial = (name) => [...name][0].toUpperCase()
 
 // known: acaranya sudah ada di daftar. Acara dari link belum, sampai disimpan atau diikuti.
-function EventDetail({ event, known, count, going, area, origin, profile, onClose, onChat, onJoin, onSave, onEdit, onDelete, onShare, onReport }) {
+function EventDetail({ event, known, count, going, place, profile, onClose, onChat, onJoin, onSave, onEdit, onDelete, onShare, onReport }) {
   const myInitial = initial(profile.name)
   const hostInitial = event.from ? initial(event.from) : myInitial
   const ended = isPast(event)
@@ -19,7 +19,7 @@ function EventDetail({ event, known, count, going, area, origin, profile, onClos
         <span className="detail-category">{t(event.category)}</span>
         <h2>{event.title}</h2>
         <div className="detail-meta"><CalendarDays /><span>{getTimeLabel(event)}{ended && <em className="ended-label">{t('Ended')}</em>}</span></div>
-        <div className="detail-meta"><MapPin /><span>{event.location}{distanceLabel(event, origin)}{event.lat ? ` ${t('from {place}', { place: area || t('central Jakarta') })}` : ''}</span></div>
+        <div className="detail-meta"><MapPin /><span>{event.location}{distanceLabel(event, place?.coords)}{event.lat && place ? ` ${place.near ? t('from you') : t('from {place}', { place: place.label })}` : ''}</span></div>
         <p className="detail-description">{event.description || t('Meet neighbors for an easy group activity. Plans and updates will be shared in the event chat.')}</p>
         <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(event.id) ? 'M' : hostInitial}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(event.id) ? 'Maya' : event.from || t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
         <div className="detail-attendees"><strong>{count}{event.capacity ? ` / ${event.capacity}` : ''} {t('people')}</strong><div className="detail-faces">{isStarter(event.id) ? <><span>M</span><span>L</span><span>J</span></> : <>{event.from && <span>{hostInitial}</span>}{going && <span>{myInitial}</span>}</>}</div></div>

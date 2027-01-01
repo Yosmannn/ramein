@@ -9,16 +9,18 @@ import EventCard from './EventCard.jsx'
 import EventDetail from './EventDetail.jsx'
 import EventForm from './EventForm.jsx'
 import EventReminder from './EventReminder.jsx'
-import { areas, categories, categoryImage, cityCenter, getKm, getStart, getTimeLabel, isPast, isStarter, loadEvents } from './events.js'
+import { categories, categoryImage, getKm, getStart, getTimeLabel, isPast, isStarter, loadEvents, NEAR_KM } from './events.js'
 import { setLanguage, t } from './i18n.js'
 import LanguageToggle from './LanguageToggle.jsx'
 import { getMessages } from './messages.js'
 import { track } from './monitoring.js'
 import { expandShortForms } from './places.js'
+import PlaceSheet from './PlaceSheet.jsx'
+import { findMe } from './location.js'
 import ProfilePanel from './ProfilePanel.jsx'
 import { findReminders, reminderKey } from './reminder.js'
 import { eventUrl, takeSharedEvent } from './share.js'
-import { defaultProfile, readChats, readDismissed, readIds, readLanguage, readLastChat, readProfile, readVotes, store } from './storage.js'
+import { defaultProfile, readChats, readDismissed, readIds, readLanguage, readLastChat, readProfile, readVotes, store, readPlace } from './storage.js'
 import { useServer } from './useServer.js'
 import Welcome from './Welcome.jsx'
 import '../styles.css'
@@ -42,9 +44,12 @@ function App() {
   const [chatMessages, setChatMessages] = useState(readChats)
   const [filter, setFilter] = useState('All')
   const [search, setSearch] = useState('')
-  const [area, setArea] = useState('')
-  const [sortBy, setSortBy] = useState('soon')
-  const origin = areas[area] || cityCenter
+  // lokasi yang dipilih pengguna; kosong berarti semua daerah
+  const [place, setPlace] = useState(readPlace)
+  const [placeOpen, setPlaceOpen] = useState(false)
+  const [sortBy, setSortBy] = useState(place ? 'near' : 'soon')
+  const origin = place?.coords
+  const placeName = !place ? t('All areas') : place.near ? t('Near me') : place.label
   const [view, setView] = useState('discover')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -133,6 +138,7 @@ function App() {
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') {
         if (signInRef.current) { setSignIn(null); return }
+        setPlaceOpen(false)
         setProfileOpen(false)
         askCloseSheet()
         setChatListOpen(false)
@@ -163,7 +169,7 @@ function App() {
   const countAttendees = (event) => event.attendees + (goingIds.has(event.id) ? 1 : 0)
   const visibleEvents = events.filter((event) => {
     if (isPast(event)) return false
-    if (area && view !== 'saved' && getKm(event, origin) > 3) return false
+    if (place && view !== 'saved' && getKm(event, origin) > NEAR_KM) return false
     if (view === 'saved' && !savedIds.has(event.id)) return false
     const keyword = search.trim().toLowerCase()
     // "jaksel" juga menemukan "Jakarta Selatan", dan sebaliknya
@@ -174,7 +180,7 @@ function App() {
     return event.category === filter
   }).sort((a, b) => {
     if (sortBy === 'popular') return countAttendees(b) - countAttendees(a)
-    if (sortBy === 'near') return (getKm(a, origin) - getKm(b, origin)) || 0
+    if (sortBy === 'near' && place) return (getKm(a, origin) - getKm(b, origin)) || 0
     return getStart(a) - getStart(b)
   })
 
@@ -333,7 +339,7 @@ function App() {
     setDetailEventId(null)
   }
   // Tombol Kembali di HP menutup panel yang terbuka, bukan langsung keluar dari aplikasi
-  const layerOpen = signIn !== null || sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
+  const layerOpen = signIn !== null || placeOpen || sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
   const openLinkRef = useRef(() => false)
   openLinkRef.current = openLink
   const goBack = useRef(() => {})
@@ -346,6 +352,7 @@ function App() {
     }
     const panelOpen = profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null
     if (signIn) setSignIn(null)
+    else if (placeOpen) setPlaceOpen(false)
     else if (sheetOpen) askCloseSheet()
     else if (panelOpen) closePanels()
     else if (mapOpen && !wideScreen) setMapOpen(false)
@@ -410,12 +417,28 @@ function App() {
     showToast(t('Event deleted'))
   }
 
+  const choosePlace = (next) => {
+    setPlace(next)
+    store('local-loop-place', next)
+    setSortBy(next ? 'near' : 'soon')
+    setPlaceOpen(false)
+  }
+  // posisi diperbarui diam-diam saat Ramein dibuka, hanya kalau izinnya memang sudah ada
+  useEffect(() => {
+    if (!place?.near) return
+    navigator.permissions?.query({ name: 'geolocation' }).then(async ({ state }) => {
+      if (state !== 'granted') return
+      const coords = await findMe()
+      setPlace((current) => (current?.near ? { near: true, coords } : current))
+      store('local-loop-place', { near: true, coords })
+    }).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const showNewEvent = (values) => {
     setSheetOpen(false)
     // bersihkan filter supaya acara baru pasti terlihat
     setFilter('All')
     setSearch('')
-    setArea('')
+    if (place && !(getKm(values, origin) <= NEAR_KM)) choosePlace(null)
     goTo('discover')
     track('event_created', { category: values.category, hasCoordinates: Boolean(values.lat && values.lng), hasPhoto: values.image.startsWith('data:'), remote: online })
   }
@@ -469,7 +492,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar" inert={sheetOpen || signIn !== null}>
+      <header className="topbar" inert={sheetOpen || placeOpen || signIn !== null}>
         <button className="brand" type="button" onClick={() => goTo('discover')}><span className="brand-mark"><Radar /></span><span>Ramein</span></button>
         <nav className="main-nav" aria-label={t('Primary navigation')}>
           <button className={`nav-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => setView('discover')}><Compass /><span>{t('Discover')}</span></button>
@@ -479,7 +502,7 @@ function App() {
         <button className="profile-button" type="button" aria-label={t('Open profile')} onClick={() => setProfileOpen((open) => !open)}><img src={profile.photo} alt="Profile" /></button>
       </header>
 
-      <main inert={sheetOpen || signIn !== null}>
+      <main inert={sheetOpen || placeOpen || signIn !== null}>
         {isOffline && <div className="offline-banner" role="status"><WifiOff /> {t('You’re offline. Data is saved on this device; location suggestions are limited.')}</div>}
         {!isOffline && server.unreachable && <div className="offline-banner" role="status"><WifiOff /> {t('Events from others could not be refreshed. Ramein will try again.')}</div>}
         {reminders.length > 0 && (
@@ -490,7 +513,7 @@ function App() {
         <div className="main-map-background" aria-hidden="true" />
         <div className="main-map-wash" aria-hidden="true" />
         <section className="discovery-header">
-          <div><p className="eyebrow">{t(view === 'saved' ? 'Your collection' : 'Events near you? Ramein!')}</p>{view === 'saved' ? <h1 className="saved-heading">{t('Saved events')}</h1> : <label className="location-button"><span>{area ? `${area}, Jakarta` : 'Jakarta, Indonesia'}</span><ChevronDown /><select aria-label={t('Choose area')} value={area} onChange={(event) => setArea(event.target.value)}><option value="">{t('All Jakarta')}</option>{Object.keys(areas).map((name) => <option key={name} value={name}>{t('Around')} {name} (3 km)</option>)}</select></label>}</div>
+          <div><p className="eyebrow">{t(view === 'saved' ? 'Your collection' : 'Events near you? Ramein!')}</p>{view === 'saved' ? <h1 className="saved-heading">{t('Saved events')}</h1> : <button className="location-button" type="button" aria-label={`${t('Choose location')}: ${placeName}`} onClick={() => setPlaceOpen(true)}><span>{placeName}</span><ChevronDown /></button>}</div>
           <button className="primary-button" type="button" aria-label={t('Create event')} onClick={openCreate}><Plus /><span>{t('Create event')}</span></button>
         </section>
 
@@ -503,7 +526,7 @@ function App() {
           {['All', 'Today', ...categories].map((item) => (
             <button key={item} className={`filter-chip ${filter === item ? 'active' : ''}`} type="button" onClick={() => setFilter(item)}>{t(item)}</button>
           ))}
-          <label className={`filter-chip filter-more ${sortBy !== 'soon' ? 'active' : ''}`}><SlidersHorizontal /><select aria-label={t('Sort by')} value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="soon">{t('Starting soonest')}</option><option value="near">{t('Nearest')}</option><option value="popular">{t('Most popular')}</option></select></label>
+          <label className={`filter-chip filter-more ${sortBy !== 'soon' ? 'active' : ''}`}><SlidersHorizontal /><select aria-label={t('Sort by')} value={sortBy} onChange={(event) => { if (event.target.value === 'near' && !place) setPlaceOpen(true); else setSortBy(event.target.value) }}><option value="soon">{t('Starting soonest')}</option><option value="near">{t('Nearest')}</option><option value="popular">{t('Most popular')}</option></select></label>
         </section>
 
         <section className="content-grid">
@@ -513,7 +536,7 @@ function App() {
                 saved={savedIds.has(event.id)} going={goingIds.has(event.id)}
                 onOpen={() => setDetailEventId(event.id)} onSave={() => toggleSaved(event.id)}
                 onChat={() => (chatEventId === event.id ? setChatEventId(null) : openChat(event.id))} onJoin={() => toggleGoing(event)} />
-            )) : <div className="empty-state"><h2>{t(view !== 'saved' ? 'No events here yet' : hasSaved ? 'No saved events match' : 'No saved events yet')}</h2><p>{view === 'saved' && !hasSaved ? t('Save an event to keep it here for later.') : search.trim() ? t('Nothing matches "{q}". Try another word or filter.', { q: search.trim() }) : t('Try another filter.')}</p></div>}
+            )) : <div className="empty-state"><h2>{t(view !== 'saved' ? 'No events here yet' : hasSaved ? 'No saved events match' : 'No saved events yet')}</h2><p>{view !== 'saved' && place && filter === 'All' && !search.trim() ? t('Nothing within {km} km yet. Be the first to create one!', { km: NEAR_KM }) : view === 'saved' && !hasSaved ? t('Save an event to keep it here for later.') : search.trim() ? t('Nothing matches "{q}". Try another word or filter.', { q: search.trim() }) : t('Try another filter.')}</p>{view !== 'saved' && place && <button className="empty-all" type="button" onClick={() => choosePlace(null)}>{t('Show all areas')}</button>}</div>}
           </div>
 
           <aside className={`map-panel ${mapOpen ? 'open' : ''}`} aria-label={t('Map view')}>
@@ -522,7 +545,7 @@ function App() {
               {(wideScreen || mapOpen) && (
                 <ErrorBoundary area="map" message={t('The map could not be loaded. Check your connection.')}>
                 <Suspense fallback={<p className="map-loading">{t('Loading map…')}</p>}>
-                  <EventMap events={visibleEvents.map((e) => ({ ...e, count: countAttendees(e) }))} onSelect={setDetailEventId} />
+                  <EventMap place={place} events={visibleEvents.map((e) => ({ ...e, count: countAttendees(e) }))} onSelect={setDetailEventId} />
                 </Suspense>
                 </ErrorBoundary>
               )}
@@ -532,7 +555,7 @@ function App() {
         </section>
       </main>
 
-      <nav className="bottom-nav" inert={sheetOpen || signIn !== null} aria-label={t('Mobile navigation')}>
+      <nav className="bottom-nav" inert={sheetOpen || placeOpen || signIn !== null} aria-label={t('Mobile navigation')}>
         <button className={`bottom-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => goTo('discover')}><Compass /><span>{t('Explore')}</span></button>
         <button className={`bottom-tab ${view === 'saved' ? 'active' : ''}`} type="button" onClick={() => goTo('saved')}><Bookmark /><span>{t('Saved')}</span></button>
         <button className="bottom-create" type="button" aria-label={t('Create event')} onClick={openCreate}><Plus /></button>
@@ -566,7 +589,7 @@ function App() {
 
       {detailEvent && (
         <EventDetail event={detailEvent} known={Boolean(knownDetail)} count={countAttendees(detailEvent)} going={goingIds.has(detailEvent.id)}
-          area={area} origin={origin} profile={profile} onClose={() => setDetailEventId(null)}
+          place={place} profile={profile} onClose={() => setDetailEventId(null)}
           onChat={() => (goingIds.has(detailEvent.id) ? openChat(detailEvent.id) : showToast(t('Join this event to open the group chat')))}
           onJoin={() => toggleGoing(detailEvent)} onSave={() => { if (!detailEvent.remote) keepLinkEvent(detailEvent); toggleSaved(detailEvent.id) }}
           onEdit={() => openEdit(detailEvent.id)} onDelete={() => deleteEvent(detailEvent)}
@@ -591,6 +614,7 @@ function App() {
           onClose={() => setChatEventId(null)} onOpenDetail={() => { setDetailEventId(chatEventId); setChatEventId(null) }} onNotice={showToast} />
       )}
 
+      {placeOpen && <PlaceSheet place={place} onChoose={choosePlace} onClose={() => setPlaceOpen(false)} />}
       {signIn && <AccountSheet reason={signIn.reason} lang={lang} name={profile.name === defaultProfile.name ? '' : profile.name} onSubmit={finishSignIn} onClose={() => setSignIn(null)} />}
       {toast && <div className="toast show" role="status">{toast}</div>}
       {welcome && <Welcome invite={linkEvent} lang={lang} setLang={setLang} onDone={finishWelcome} />}
