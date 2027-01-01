@@ -50,7 +50,10 @@ test('saran lokasi memberi jarak, lokasi manual tidak', async ({ page }) => {
   await page.locator('[name=location]').fill('monsa')
   await page.locator('.location-list button', { hasText: 'Monas' }).click()
   await page.locator('.submit-button').click()
+  await page.getByRole('button', { name: 'Pilih lokasi' }).click()
+  await page.locator('.place-quick').getByRole('button', { name: 'Menteng' }).click()
   await expect(card(page, 'Di Monas').locator('.event-location')).toContainText('km')
+  await expect(card(page, 'Manual')).toHaveCount(0)
 })
 
 test('menyimpan acara, mencari, dan memfilter', async ({ page }) => {

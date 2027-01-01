@@ -32,6 +32,13 @@ export function readSession() {
   return isObject(stored) && typeof stored.token === 'string' && isObject(stored.user) && typeof stored.user.name === 'string' ? stored : null
 }
 
+// Lokasi yang dipilih: { label, coords }. near: posisi HP ini, bukan nama daerah. Hanya disimpan di HP.
+export function readPlace() {
+  const stored = read('local-loop-place')
+  const valid = isObject(stored) && Array.isArray(stored.coords) && stored.coords.length === 2 && stored.coords.every(isId)
+  return valid && (stored.near === true || typeof stored.label === 'string') ? stored : null
+}
+
 export function readIds(key) {
   const stored = read(key)
   return new Set(Array.isArray(stored) ? stored.filter(isId) : [])
