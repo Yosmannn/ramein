@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
+import { startServer } from './helpers.js'
+
+let server
+let call
+let id
+const token = {}
+const say = (name, body) => call('POST', `/events/${id}/messages`, { token: token[name], body: { body } })
+const join = (name, method = 'POST') => call(method, `/events/${id}/join`, { token: token[name] })
+
+before(async () => {
+  server = await startServer(undefined, { heartbeat: 200 })
+  call = server.call
+  for (const name of ['sari', 'budi', 'tono']) {
+    token[name] = (await call('POST', '/auth/register', { body: { name, email: `${name}@contoh.com`, password: 'password-tes' } })).body.token
+  }
+  id = (await call('POST', '/events', {
+    token: token.sari, body: { title: 'Nobar', location: 'Tebet', starts_at: new Date(Date.now() + 86400000).toISOString(), capacity: 10 },
+  })).body.id
+  await join('budi')
+})
+after(() => server.stop())
+
+test('Sari dan Budi saling menerima pesan saat itu juga', async () => {
+  const sari = await server.connect(token.sari)
+  const budi = await server.connect(token.budi)
+  assert.deepEqual([await sari.next(), await budi.next()], [{ type: 'ready' }, { type: 'ready' }])
+
+  await say('sari', 'Halo, ini Sari')
+  const received = await budi.next()
+  assert.equal(received.message.body, 'Halo, ini Sari')
+  assert.equal(received.message.author.name, 'sari')
+  await sari.next() // HP lain milik Sari juga menerimanya
+
+  await say('budi', 'Halo, ini Budi')
+  assert.equal((await sari.next()).message.body, 'Halo, ini Budi')
+  sari.socket.close()
+  budi.socket.close()
+})
+
+test('yang offline mendapat pesannya saat membuka lagi, tanpa mengulang yang lama', async () => {
+  const history = (await call('GET', `/events/${id}/messages`, { token: token.budi })).body
+  assert.deepEqual(history.map((message) => message.body), ['Halo, ini Sari', 'Halo, ini Budi'])
+  await say('sari', 'Kamu di mana?')
+  const missed = (await call('GET', `/events/${id}/messages?after=${history.at(-1).id}`, { token: token.budi })).body
+  assert.deepEqual(missed.map((message) => message.body), ['Kamu di mana?'])
+  assert.deepEqual(Object.keys(missed[0]).sort(), ['author', 'body', 'event_id', 'id', 'sent_at'])
+})
+
+test('yang bukan peserta tidak bisa membaca, mengirim, atau menerima', async () => {
+  const tono = await server.connect(token.tono)
+  await tono.next()
+  assert.equal((await call('GET', `/events/${id}/messages`, { token: token.tono })).status, 403)
+  assert.equal((await say('tono', 'nyelonong')).status, 403)
+  await say('sari', 'rahasia')
+  await wait(100)
+  assert.deepEqual(tono.inbox, [])
+
+  await join('tono')
+  await say('sari', 'selamat datang')
+  assert.equal((await tono.next()).message.body, 'selamat datang')
+  await join('tono', 'DELETE')
+  await say('sari', 'setelah Tono keluar')
+  await wait(100)
+  assert.deepEqual(tono.inbox, [])
+  tono.socket.close()
+})
+
+test('sambungan tanpa token yang benar ditutup, dan keluar memutus sambungan', async () => {
+  for (const bad of ['ngawur', { raw: 'bukan json' }, { raw: 'null' }, { raw: '{"token":{"a":1}}' }]) {
+    assert.deepEqual(await (await server.connect(bad)).next(), { closed: 4401 })
+  }
+  const { token: second } = (await call('POST', '/auth/login', { body: { email: 'budi@contoh.com', password: 'password-tes' } })).body
+  const first = await server.connect(token.budi)
+  const other = await server.connect(second)
+  await Promise.all([first.next(), other.next()])
+  await call('POST', '/auth/logout', { token: second })
+  assert.deepEqual(await other.next(), { closed: 4401 })
+  assert.equal(first.socket.readyState, WebSocket.OPEN) // HP satunya tetap tersambung
+  first.socket.close()
+})
+
+test('sesi yang kedaluwarsa diputus, sambungan sehat tetap hidup', async () => {
+  const healthy = await server.connect(token.sari)
+  const { token: old } = (await call('POST', '/auth/login', { body: { email: 'tono@contoh.com', password: 'password-tes' } })).body
+  await server.db.query(`UPDATE sessions SET expires_at = now() + INTERVAL '300 milliseconds'
+    WHERE user_id = (SELECT id FROM users WHERE name = 'tono')`)
+  const expiring = await server.connect(old)
+  await Promise.all([healthy.next(), expiring.next()])
+  assert.deepEqual(await expiring.next(), { closed: 4401 })
+  assert.equal(healthy.socket.readyState, WebSocket.OPEN)
+  healthy.socket.close()
+})
+
+test('pesan kosong, terlalu panjang, atau bukan teks ditolak; HTML disimpan apa adanya', async () => {
+  for (const body of ['', '   ', 'x'.repeat(1001), 5, null, { a: 1 }, 'a\0']) assert.equal((await say('sari', body)).status, 400)
+  assert.equal((await say('sari', 'x'.repeat(1000))).status, 201)
+  assert.equal((await say('sari', '<b>halo</b> 🎉')).body.body, '<b>halo</b> 🎉')
+  for (const after of ['abc', '-1', '1&after=2']) {
+    assert.equal((await call('GET', `/events/${id}/messages?after=${after}`, { token: token.sari })).status, 400)
+  }
+  assert.equal((await call('GET', '/events/999/messages', { token: token.sari })).status, 404)
+})
+
+test('banyak pesan yang terlewat bisa diambil bertahap tanpa ada yang hilang', async () => {
+  const { rows: [{ last }] } = await server.db.query('SELECT MAX(id) AS last FROM messages')
+  await server.db.query(`INSERT INTO messages (event_id, user_id, body) SELECT $1, 1, 'ke-' || n FROM generate_series(1, 250) AS n`, [id])
+  const fetchAfter = async (after) => (await call('GET', `/events/${id}/messages?after=${after}`, { token: token.sari })).body
+  const first = await fetchAfter(last)
+  const second = await fetchAfter(first.at(-1).id)
+  assert.deepEqual([first.length, first[0].body, second.length, second.at(-1).body], [200, 'ke-1', 50, 'ke-250'])
+  const latest = (await call('GET', `/events/${id}/messages`, { token: token.sari })).body
+  assert.deepEqual([latest[0].body, latest.at(-1).body], ['ke-51', 'ke-250'])
+})

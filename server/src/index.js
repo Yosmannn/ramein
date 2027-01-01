@@ -1,5 +1,5 @@
-import { createApp } from './app.js'
 import { connect } from './db.js'
+import { createServer } from './server.js'
 
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL belum diisi. Salin .env.example menjadi .env, lalu isi connection string dari Neon.')
@@ -7,4 +7,4 @@ if (!process.env.DATABASE_URL) {
 }
 
 const port = process.env.PORT || 3000
-createApp(connect(process.env.DATABASE_URL)).listen(port, () => console.log(`Server Ramein jalan di http://localhost:${port}`))
+createServer(connect(process.env.DATABASE_URL)).http.listen(port, () => console.log(`Server Ramein jalan di http://localhost:${port}`))
