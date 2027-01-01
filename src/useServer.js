@@ -139,6 +139,7 @@ export function useServer({ onSignedOut }) {
     find: async (id) => put(await call('GET', path(id))),
     create: async (values) => put(await call('POST', '/events', toServer(values))),
     update: async (id, values) => put(await call('PUT', path(id), toServer(values))),
+    report: (id, body) => call('POST', `${path(id)}/reports`, body),
     join: async (id) => put(await call('POST', `${path(id)}/join`)),
     leave: async (id) => put(await call('DELETE', `${path(id)}/join`)),
     remove: async (id) => {

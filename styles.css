@@ -752,3 +752,11 @@ button.location-button { max-width: 100%; text-align: left; cursor: pointer; }
 .chat-composer textarea:focus { border-color: var(--ink); }
 .chat-composer textarea::placeholder { color: var(--muted); }
 .chat-older { align-self: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; }
+
+/* Laporkan acara */
+.report-reasons { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.report-reasons legend { padding: 0 0 6px; font-size: 13px; font-weight: 700; }
+.event-sheet .report-reasons label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
+.event-sheet .report-reasons input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
+.report-sheet small { color: #5f6359; font-size: 12px; line-height: 1.5; }
+.detail-hidden { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #fdecea; color: #9b1c12; font-size: 13px; line-height: 1.5; }

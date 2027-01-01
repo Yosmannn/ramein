@@ -6,11 +6,16 @@ import { messageColumns } from './messages.js'
 import { findSession, startSession } from './sessions.js'
 import * as check from './validate.js'
 
+// Acara yang dilaporkan beberapa orang berbeda disembunyikan dari umum sampai diperiksa.
+// Pembuat dan pesertanya tetap bisa membukanya.
+const HIDE_AFTER = 3
+const isHidden = `((SELECT COUNT(*) FROM reports WHERE reports.event_id = events.id AND reports.status = 'open') >= ${HIDE_AFTER})`
+
 // Dipakai oleh daftar dan detail acara, supaya bentuk datanya selalu sama.
 // $1 adalah pengguna yang melihat (boleh kosong), untuk mengisi mine dan joined_by_me.
 const eventsWhere = (condition) => `
   SELECT events.id, events.title, events.category, events.description, events.location, events.lat, events.lng,
-         events.starts_at, events.capacity, users.name AS host,
+         events.starts_at, events.capacity, users.name AS host, ${isHidden} AS hidden,
          COUNT(participants.user_id)::int AS joined,
          COALESCE(events.creator_id = $1::int, false) AS mine,
          COALESCE(bool_or(participants.user_id = $1::int), false) AS joined_by_me,
@@ -41,6 +46,7 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
   const loginsPerEmail = createLimiter(db, 'masuk-email', { max: 10, minutes: 15 })
   const loginsPerAddress = createLimiter(db, 'masuk-alamat', { max: 50, minutes: 15 })
   const registersPerAddress = createLimiter(db, 'daftar-alamat', { max: 30, minutes: 60 })
+  const reportsPerUser = createLimiter(db, 'lapor', { max: 10, minutes: 24 * 60 })
   const tooMany = (response) => response.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.' })
 
   app.use((request, response, next) => {
@@ -153,7 +159,9 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
   // Acara dianggap selesai 2 jam setelah mulai, sama seperti di aplikasi
   // Yang sudah selesai hanya dikirim ke pesertanya, untuk riwayat
   app.get('/events', readUser, async (request, response) => {
-    const { rows } = await db.query(eventsWhere(`events.starts_at > now() - INTERVAL '2 hours'
+    // Yang disembunyikan atau sudah dilaporkan pengguna ini juga hanya tampil kalau dia pesertanya
+    const { rows } = await db.query(eventsWhere(`(events.starts_at > now() - INTERVAL '2 hours' AND NOT ${isHidden}
+        AND NOT EXISTS (SELECT 1 FROM reports WHERE event_id = events.id AND reporter_id = $1::int))
       OR (events.starts_at > now() - INTERVAL '1 year'
         AND EXISTS (SELECT 1 FROM participants WHERE event_id = events.id AND user_id = $1::int))`), [request.user?.id ?? null])
     response.json(rows)
@@ -161,7 +169,7 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
 
   app.get('/events/:id', readUser, async (request, response) => {
     const event = await findEvent(check.eventId(request.params.id), request.user)
-    if (!event) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
+    if (!event || (event.hidden && !event.joined_by_me && !event.mine)) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
     response.json(event)
   })
 
@@ -253,7 +261,7 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
       // FOR UPDATE mengunci baris acara ini. Orang lain yang ikut acara sama menunggu sampai kita selesai,
       // jadi dua orang tidak bisa sama-sama melihat "sisa 1" lalu sama-sama masuk.
       const { rows: [event] } = await tx.query(
-        `SELECT capacity, starts_at <= now() - INTERVAL '2 hours' AS ended FROM events WHERE id = $1 FOR UPDATE`,
+        `SELECT capacity, starts_at <= now() - INTERVAL '2 hours' AS ended, ${isHidden} AS hidden FROM events WHERE id = $1 FOR UPDATE`,
         [id],
       )
       if (!event) return [404, 'Acara tidak ditemukan.']
@@ -265,6 +273,7 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
         [id, request.user.id],
       )
       if (already) return null // tombol Ikut ditekan dua kali: tidak masalah
+      if (event.hidden) return [404, 'Acara tidak ditemukan.']
       if (joined >= event.capacity) return [409, 'Acara ini sudah penuh.']
       await tx.query('INSERT INTO participants (user_id, event_id) VALUES ($1, $2)', [request.user.id, id])
       return null
@@ -280,6 +289,22 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
     if (event.creator_id === request.user.id) return response.status(409).json({ error: 'Penyelenggara tidak bisa keluar dari acaranya sendiri.' })
     await db.query('DELETE FROM participants WHERE user_id = $1 AND event_id = $2', [request.user.id, id])
     response.json(await findEvent(id, request.user))
+  })
+
+  app.post('/events/:id/reports', requireUser, async (request, response) => {
+    const id = check.eventId(request.params.id)
+    const reason = check.reportReason(request.body?.reason)
+    const note = check.optionalText(request.body?.note, 'Keterangan', 500)
+    const event = await findEvent(id, request.user)
+    if (!event) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
+    if (event.mine) return response.status(409).json({ error: 'Kamu tidak bisa melaporkan acaramu sendiri.' })
+    if (!await reportsPerUser.take(String(request.user.id))) return tooMany(response)
+    await db.query(
+      `INSERT INTO reports (event_id, reporter_id, reason, note, event_title, host_name) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (event_id, reporter_id) DO NOTHING`,
+      [id, request.user.id, reason, note, event.title, event.host],
+    )
+    response.status(204).end()
   })
 
   // Obrolan hanya untuk peserta
