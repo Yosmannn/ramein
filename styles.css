@@ -760,3 +760,12 @@ button.location-button { max-width: 100%; text-align: left; cursor: pointer; }
 .event-sheet .report-reasons input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
 .report-sheet small { color: #5f6359; font-size: 12px; line-height: 1.5; }
 .detail-hidden { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #fdecea; color: #9b1c12; font-size: 13px; line-height: 1.5; }
+
+/* Hapus akun */
+.account-box .delete-account-open { min-height: 40px; margin-top: 8px; padding: 0; background: none; color: #9b1c12; text-decoration: underline; }
+.delete-account { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.account-box .delete-account p { margin: 0; line-height: 1.5; }
+.delete-account label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.delete-account input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 16px; }
+.account-box .delete-account button.danger { background: #9b1c12; }
+.account-box .delete-account button:disabled { opacity: .45; }

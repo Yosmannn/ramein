@@ -135,6 +135,13 @@ export function useServer({ onSignedOut }) {
     },
     check,
     drop,
+    deleteAccount: async () => {
+      await call('DELETE', '/auth/me')
+      changes.current += 1
+      setEvents((list) => list.filter((event) => !event.mine))
+      changeSession(null)
+      store('local-loop-seen', {})
+    },
     rename: async (name) => changeSession({ token: current.current, user: await call('PUT', '/auth/me', { name }) }),
     find: async (id) => put(await call('GET', path(id))),
     create: async (values) => put(await call('POST', '/events', toServer(values))),

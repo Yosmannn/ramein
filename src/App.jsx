@@ -542,6 +542,13 @@ function App() {
     showToast(t(done ? 'You’re signed out' : 'Ramein’s server can’t be reached. Check your connection.'))
   }
 
+  const deleteAccount = () => withServer(async () => {
+    await server.deleteAccount()
+    setSeen({})
+    track('account_deleted', {})
+    showToast(t('Your account and everything in it were deleted.'))
+  })
+
   // acara dari link belum tentu ada di daftar
   const knownDetail = events.find((event) => event.id === detailEventId)
   const detailEvent = knownDetail || (linkEvent && linkEvent.id === detailEventId ? linkEvent : null)
@@ -638,7 +645,7 @@ function App() {
       {profileOpen && (
         <>
           <button className="profile-backdrop" type="button" aria-label={t('Close profile')} onClick={() => setProfileOpen(false)} />
-          <ProfilePanel account={server.session?.user} onSignIn={() => setSignIn({})} onSignOut={signOut} profile={profile} history={history} joinedCount={goingIds.size} savedCount={events.filter((event) => savedIds.has(event.id)).length} eventCount={events.filter((event) => (event.remote ? event.mine : isHost(event))).length}
+          <ProfilePanel onDeleteAccount={deleteAccount} ownEvents={server.events.filter((event) => event.mine).length} account={server.session?.user} onSignIn={() => setSignIn({})} onSignOut={signOut} profile={profile} history={history} joinedCount={goingIds.size} savedCount={events.filter((event) => savedIds.has(event.id)).length} eventCount={events.filter((event) => (event.remote ? event.mine : isHost(event))).length}
             onSave={saveProfile} onOpenEvent={(id) => { setProfileOpen(false); setDetailEventId(id) }} onClose={() => setProfileOpen(false)} />
         </>
       )}

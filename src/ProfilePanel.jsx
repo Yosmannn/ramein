@@ -6,8 +6,32 @@ import InstallApp from './InstallApp.jsx'
 import PhotoInput from './PhotoInput.jsx'
 import { defaultProfile } from './storage.js'
 
+// Kata konfirmasi harus diketik, supaya tidak terhapus karena salah pencet
+function DeleteAccount({ ownEvents, onDelete }) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const word = t('DELETE')
+  const ready = typed.trim().toUpperCase() === word
+  const submit = async (submitted) => {
+    submitted.preventDefault()
+    if (!ready || busy) return
+    setBusy(true)
+    if (!await onDelete()) setBusy(false)
+  }
+  if (!open) return <button type="button" className="delete-account-open" onClick={() => setOpen(true)}>{t('Delete account')}</button>
+  return (
+    <form className="delete-account" onSubmit={submit}>
+      <strong>{t('Delete your account for good?')}</strong>
+      <p>{ownEvents > 0 ? t('{n} events you host and their chats will disappear for everyone who joined.', { n: ownEvents }) : t('You don’t host any events.')} {t('You will also leave every event, and all your messages will be deleted. This cannot be undone.')}</p>
+      <label><span>{t('Type {word} to confirm', { word })}</span><input value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" autoCapitalize="characters" /></label>
+      <div><button type="button" className="quiet" onClick={() => { setOpen(false); setTyped('') }}>{t('Cancel')}</button><button type="submit" className="danger" disabled={!ready || busy}>{t(busy ? 'One moment…' : 'Delete account')}</button></div>
+    </form>
+  )
+}
+
 // onSave mengembalikan false kalau profil gagal disimpan, supaya isian tidak hilang
-function ProfilePanel({ account, onSignIn, onSignOut, profile, history, joinedCount, savedCount, eventCount, onSave, onOpenEvent, onClose }) {
+function ProfilePanel({ onDeleteAccount, ownEvents, account, onSignIn, onSignOut, profile, history, joinedCount, savedCount, eventCount, onSave, onOpenEvent, onClose }) {
   const [editing, setEditing] = useState(false)
   const submit = async (submitted) => {
     submitted.preventDefault()
@@ -38,6 +62,7 @@ function ProfilePanel({ account, onSignIn, onSignOut, profile, history, joinedCo
           <>
             <p>{t('Signed in as {name}', { name: account.name })}</p>
             <div><button type="button" onClick={() => onSignOut(false)}><LogOut /> {t('Sign out')}</button><button type="button" className="quiet" onClick={() => onSignOut(true)}>{t('Sign out on all phones')}</button></div>
+            <DeleteAccount ownEvents={ownEvents} onDelete={onDeleteAccount} />
           </>
         ) : (
           <>

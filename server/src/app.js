@@ -156,6 +156,24 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
     response.json({ ...request.user, name })
   })
 
+  // Menghapus akun beserta semua isinya: acara buatannya, keikutsertaannya, dan semua pesannya
+  app.delete('/auth/me', requireUser, async (request, response) => {
+    const { id } = request.user
+    const ended = await db.transaction(async (tx) => {
+      // dikunci dulu, supaya tidak ada yang ikut di tengah penghapusan
+      const { rows: own } = await tx.query('SELECT id FROM events WHERE creator_id = $1 ORDER BY id FOR UPDATE', [id])
+      const events = own.map((event) => event.id)
+      await tx.query('DELETE FROM messages WHERE user_id = $1 OR event_id = ANY($2)', [id, events])
+      await tx.query('DELETE FROM participants WHERE user_id = $1 OR event_id = ANY($2)', [id, events])
+      await tx.query('DELETE FROM events WHERE creator_id = $1', [id])
+      const { rows } = await tx.query('DELETE FROM sessions WHERE user_id = $1 RETURNING token_hash', [id])
+      await tx.query('DELETE FROM users WHERE id = $1', [id]) // laporan yang pernah dibuatnya ikut terhapus
+      return rows.map((row) => row.token_hash)
+    })
+    for (const tokenHash of ended) live.endSession(tokenHash)
+    response.status(204).end()
+  })
+
   // Acara dianggap selesai 2 jam setelah mulai, sama seperti di aplikasi
   // Yang sudah selesai hanya dikirim ke pesertanya, untuk riwayat
   app.get('/events', readUser, async (request, response) => {
