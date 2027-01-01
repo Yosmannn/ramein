@@ -68,6 +68,9 @@ Folder `server/` berisi API Node.js + PostgreSQL. Aplikasi belum memakainya.
 | --- | --- |
 | `GET /events` | Acara yang belum selesai, terdekat dulu |
 | `GET /events/:id` | Satu acara |
+| `POST /events` | Membuat acara (harus masuk) |
+| `POST /auth/register`, `/auth/login`, `/auth/logout` | Daftar, masuk, keluar |
+| `GET /auth/me` | Siapa yang sedang masuk |
 | `GET /health` | Memeriksa server dan database |
 
 ```bash
@@ -78,7 +81,7 @@ npm run dev
 npm test               # memakai database sementara, bukan Neon
 ```
 
-Tabelnya ada di `server/db/001_tabel.sql`.
+Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, lalu `003_sesi.sql`. `002_contoh.sql` hanya untuk latihan.
 
 ## Monitoring (opsional)
 
