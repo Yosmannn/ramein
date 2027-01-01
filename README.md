@@ -41,7 +41,7 @@ Lalu buka http://localhost:5173.
 
 ## Tes otomatis
 
-35 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
+38 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
 
 ```bash
 npx playwright install chromium   # sekali saja
@@ -57,7 +57,7 @@ npm test
 | `EventCard`, `EventDetail`, `EventForm` | Kartu, detail, dan formulir acara |
 | `ChatPanel`, `ChatList` | Obrolan acara contoh dan daftar obrolan |
 | `LiveChat`, `useLiveChat.js` | Obrolan bersama lewat server |
-| `AccountSheet`, `useServer.js`, `api.js`, `remote.js` | Akun dan acara di server |
+| `AccountSheet`, `GoogleButton`, `useServer.js`, `api.js`, `remote.js` | Akun dan acara di server |
 | `ProfilePanel`, `Welcome`, `EventReminder` | Profil, layar sambutan, pengingat |
 | `events.js`, `messages.js`, `share.js`, `storage.js` | Aturan acara, isi obrolan, link, dan data tersimpan |
 | `places.js`, `LocationInput` | Pencarian lokasi |
@@ -77,6 +77,7 @@ Folder `server/` berisi API Node.js + PostgreSQL. Aplikasi belum memakainya.
 | `GET`, `POST /events/:id/messages` | Riwayat dan kirim pesan (khusus peserta) |
 | WebSocket `/live` | Mengantar pesan baru langsung ke semua peserta yang sedang tersambung |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/logout-all` | Daftar, masuk, keluar, keluar dari semua HP |
+| `POST /auth/google` | Masuk dengan surat keterangan (ID token) dari Google |
 | `GET /auth/me` | Siapa yang sedang masuk |
 | `GET /health`, `/health/database` | Memeriksa server, dan database |
 
@@ -90,7 +91,7 @@ npm test               # memakai database sementara, bukan Neon
 
 Server ini dipasang di Vercel sebagai proyek kedua dengan Root Directory `server` (lihat `server/vercel.json`). Percobaan login dibatasi 10 kali per email dalam 15 menit.
 
-Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, `005_percobaan.sql`, lalu `006_rincian_acara.sql`. `002_contoh.sql` hanya untuk latihan.
+Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, `005_percobaan.sql`, `006_rincian_acara.sql`, lalu `007_google.sql`. `002_contoh.sql` hanya untuk latihan.
 
 ## Monitoring (opsional)
 

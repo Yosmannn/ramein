@@ -1,5 +1,6 @@
 import express from 'express'
 import { hashPassword, unknownUserHash, verifyPassword } from './auth.js'
+import { findGoogleUser, readGoogleCredential } from './google.js'
 import { createLimiter } from './limits.js'
 import { messageColumns } from './messages.js'
 import { findSession, startSession } from './sessions.js'
@@ -26,7 +27,7 @@ const readEvent = (body) => [
 ]
 
 // origins: alamat aplikasi yang boleh memakai server ini dari browser
-export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
+export function createApp(db, live, { origins = [], proxies = 0, google } = {}) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', proxies) // berapa perantara di depan server, supaya alamat pengunjung terbaca benar
@@ -108,6 +109,17 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
     await loginsPerEmail.clear(account)
     await loginsPerAddress.giveBack(request.ip)
     response.json(await startSession(db, user))
+  })
+
+  app.post('/auth/google', async (request, response) => {
+    if (!await loginsPerAddress.take(request.ip)) return tooMany(response)
+    const person = await readGoogleCredential(request.body?.credential, google)
+    if (!person) return response.status(401).json({ error: 'Masuk dengan Google gagal. Coba lagi.' })
+    const { user, linked = false, ended = [], conflict } = await findGoogleUser(db, person)
+    if (conflict) return response.status(409).json({ error: 'Email ini sudah punya akun. Masuk dengan password.' })
+    for (const tokenHash of ended) live.endSession(tokenHash)
+    await loginsPerAddress.giveBack(request.ip)
+    response.json({ ...await startSession(db, user), linked })
   })
 
   app.post('/auth/logout', requireUser, async (request, response) => {

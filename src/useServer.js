@@ -81,7 +81,11 @@ export function useServer({ onSignedOut }) {
     events,
     call,
     unreachable,
-    signIn: async (mode, body) => changeSession(await request('POST', `/auth/${mode}`, { body })),
+    signIn: async (mode, body) => {
+      const { token: fresh, user, linked } = await request('POST', `/auth/${mode}`, { body })
+      changeSession({ token: fresh, user })
+      return { linked }
+    },
     signOut: async (everywhere) => {
       // token di HP ini tetap dilupakan walau servernya tidak terjangkau
       const sent = await call('POST', everywhere ? '/auth/logout-all' : '/auth/logout').then(() => true, (error) => error.status === 401)

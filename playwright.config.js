@@ -18,7 +18,7 @@ export default defineConfig({
   // dibangun terpisah dari dist, supaya tes memakai server tiruan dan bukan server yang sedang dipakai orang
   webServer: {
     command: 'npx vite build --outDir dist-tes && npx vite preview --outDir dist-tes --port 4173 --strictPort',
-    env: { VITE_API_URL: 'http://localhost:4100' },
+    env: { VITE_API_URL: 'http://localhost:4100', VITE_GOOGLE_CLIENT_ID: 'ramein-tes' },
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
   },

@@ -450,11 +450,11 @@ function App() {
   }
 
   const finishSignIn = async (mode, data) => {
-    await server.signIn(mode, data)
+    const { linked } = await server.signIn(mode, data)
     track('signed_in', { mode })
     const { then } = signIn
     setSignIn(null)
-    showToast(t('You’re signed in'))
+    showToast(t(linked ? 'Your account now uses Google. The old password no longer works.' : 'You’re signed in'))
     then?.()
   }
   const signOut = async (everywhere) => {
@@ -591,7 +591,7 @@ function App() {
           onClose={() => setChatEventId(null)} onOpenDetail={() => { setDetailEventId(chatEventId); setChatEventId(null) }} onNotice={showToast} />
       )}
 
-      {signIn && <AccountSheet reason={signIn.reason} name={profile.name === defaultProfile.name ? '' : profile.name} onSubmit={finishSignIn} onClose={() => setSignIn(null)} />}
+      {signIn && <AccountSheet reason={signIn.reason} lang={lang} name={profile.name === defaultProfile.name ? '' : profile.name} onSubmit={finishSignIn} onClose={() => setSignIn(null)} />}
       {toast && <div className="toast show" role="status">{toast}</div>}
       {welcome && <Welcome invite={linkEvent} lang={lang} setLang={setLang} onDone={finishWelcome} />}
     </div>

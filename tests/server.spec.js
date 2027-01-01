@@ -1,11 +1,12 @@
-import { startServer } from '../server/tests/helpers.js'
+import { createGoogle, startServer } from '../server/tests/helpers.js'
 import { card, createEvent, detail, enterName, expect, messageBox, openDetail, test } from './helpers.js'
 
 // Dua orang dengan HP berbeda, memakai server Ramein sungguhan dan database sementara
 test.use({ realServer: true })
 
 let server
-test.beforeAll(async () => { server = await startServer(undefined, { port: 4100, origins: ['http://localhost:4173'] }) })
+let google
+test.beforeAll(async () => { google = await createGoogle(); server = await startServer(undefined, { google, port: 4100, origins: ['http://localhost:4173'] }) })
 test.afterAll(() => server.stop())
 test.beforeEach(({ page }) => page.on('dialog', (dialog) => dialog.accept()))
 test.afterEach(() => server.db.query('TRUNCATE users, events, participants, messages, sessions, attempts'))
@@ -268,4 +269,48 @@ test('banyak pesan beruntun tetap berurutan dan tidak meluber', async ({ page })
   await expect(page.locator('.chat-message.mine').getByLabel('Terkirim')).toHaveCount(9)
   expect((await stored()).slice(0, 8)).toEqual(texts)
   expect(await page.locator('.chat-messages').evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0)
+})
+
+// Skrip Google tiruan: tombolnya langsung mengirim surat keterangan untuk orang ini
+const fakeGoogle = async (page, claims) => {
+  const credential = await google.sign(claims)
+  await page.route('https://accounts.google.com/**', (route) => route.fulfill({ contentType: 'text/javascript', body: `
+    let receive
+    window.google = { accounts: { id: {
+      initialize: (options) => { if (options.client_id === 'ramein-tes') receive = options.callback },
+      renderButton: (box) => { const button = document.createElement('button'); button.textContent = 'Google tiruan'; button.onclick = () => receive({ credential: ${JSON.stringify(credential)} }); box.append(button) },
+    } } }` }))
+}
+
+test('ikut acara dengan akun Google, tanpa mengisi apa pun', async ({ page }) => {
+  const { event } = await other()
+  await fakeGoogle(page, { sub: '1', email: 'budi@gmail.com', name: 'Budi Google' })
+  await start(page, 'Budi')
+  await card(page, 'Lari Pagi').locator('.going-button').click()
+  await sheet(page).getByRole('button', { name: 'Google tiruan' }).click()
+  await expect(toast(page)).toContainText('Kamu ikut')
+  expect((await server.call('GET', `/events/${event.id}`)).body.joined).toBe(2)
+  await page.reload()
+  await openProfile(page)
+  await expect(page.locator('.account-box')).toContainText('Masuk sebagai Budi Google')
+})
+
+test('akun berpassword yang dipindah ke Google memberi tahu pemiliknya', async ({ page }) => {
+  await server.call('POST', '/auth/register', { body: { name: 'Budi', email: 'budi@gmail.com', password: 'password-tes' } })
+  await fakeGoogle(page, { sub: '1', email: 'budi@gmail.com', name: 'Budi Google' })
+  await start(page, 'Budi')
+  await openProfile(page)
+  await page.getByRole('button', { name: 'Daftar atau masuk' }).click()
+  await sheet(page).getByRole('button', { name: 'Google tiruan' }).click()
+  await expect(toast(page)).toContainText('Password lama tidak berlaku')
+})
+
+test('tombol Google yang gagal dimuat tidak menghalangi daftar dengan email', async ({ page }) => {
+  await page.route('https://accounts.google.com/**', (route) => route.abort())
+  await start(page, 'Budi')
+  await openProfile(page)
+  await page.getByRole('button', { name: 'Daftar atau masuk' }).click()
+  await expect(sheet(page)).toContainText('Kamu tetap bisa pakai email')
+  await register(page, 'budi@contoh.com')
+  await expect(page.locator('.account-box')).toContainText('Masuk sebagai Budi')
 })
