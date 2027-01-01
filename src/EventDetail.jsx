@@ -36,7 +36,7 @@ function EventDetail({ event, known, count, going, place, profile, call, onClose
         {listed && people.length > 1 && <p className="detail-people">{people.map((person) => person.name).join(', ')}</p>}
         <div className="detail-actions">
           <button className="detail-chat" type="button" onClick={onChat}><MessageCircle /> {t('Chat')}</button>
-          {!ended && !(isHost(event) && going) && <button className={`detail-going ${going ? 'going' : ''}`} type="button" onClick={onJoin}>{going ? t('Leave event') : t('Join in!')}</button>}
+          {!ended && !(isHost(event) && going) && <button className={`detail-going ${going ? 'going' : ''}`} type="button" onClick={onJoin}>{going ? t('Leave event') : t(event.capacity && count >= event.capacity ? 'Event full' : 'Join in!')}</button>}
         </div>
         {event.from && !event.remote && !ended && <p className="link-note">{t('{name} can’t see that you joined yet. Let them know directly.', { name: event.from })}</p>}
         {!ended && (

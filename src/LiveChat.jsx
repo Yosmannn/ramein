@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, Check, CheckCheck, Clock, Info, RotateCw, Send } from 'lucide-react'
 import { getTimeLabel } from './events.js'
 import { t } from './i18n.js'
@@ -7,7 +7,7 @@ import { useLiveChat } from './useLiveChat.js'
 
 // Obrolan acara yang terbit di server: semua peserta melihat pesan yang sama
 function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onSeen, onClose, onOpenDetail }) {
-  const { messages, readers, markRead, loadReaders, pending, status, loaded, unreachable, send, resend } = useLiveChat({ eventId: event.id, token: session.token, userId: session.user.id, call, onUnsent })
+  const { messages, hasOlder, loadOlder, readers, markRead, loadReaders, pending, status, loaded, unreachable, send, resend } = useLiveChat({ eventId: event.id, token: session.token, userId: session.user.id, call, onUnsent })
   const scroller = useRef(null)
   const atBottom = useRef(true)
   const [unseen, setUnseen] = useState(false) // ada pesan baru di bawah, sementara pengguna membaca pesan lama
@@ -38,15 +38,46 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onSee
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') loadReaders() }, 10000)
     return () => window.clearInterval(timer)
   }, [waitingForReaders, status, loadReaders])
+  // pesan lama ditambahkan di atas, tapi yang sedang dibaca tetap di tempatnya
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const keepFromBottom = useRef(null)
+  const showOlder = async () => {
+    setLoadingOlder(true)
+    keepFromBottom.current = scroller.current.scrollHeight - scroller.current.scrollTop
+    try { await loadOlder() } catch { keepFromBottom.current = null }
+    setLoadingOlder(false)
+  }
+  const first = messages[0]?.id
+  useLayoutEffect(() => {
+    if (keepFromBottom.current === null) return
+    scroller.current.scrollTop = scroller.current.scrollHeight - keepFromBottom.current
+    keepFromBottom.current = null
+  }, [first])
+  // rincian pembaca di pesan terbawah jangan sampai tersembunyi
+  useEffect(() => {
+    if (openId !== null) scroller.current.querySelector('.chat-readers')?.scrollIntoView({ block: 'nearest' })
+  }, [openId])
   const onScroll = () => {
     const box = scroller.current
     atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80
     if (atBottom.current) setUnseen(false)
   }
+  // kotak pesan memanjang mengikuti isinya, paling banyak sekitar lima baris
+  const box = useRef(null)
+  useLayoutEffect(() => {
+    box.current.style.height = 'auto'
+    box.current.style.height = `${Math.min(box.current.scrollHeight + 2, 130)}px`
+  }, [draft])
+  // di komputer Enter mengirim dan Shift+Enter membuat baris baru; di HP Enter selalu baris baru
+  const onKeyDown = (press) => {
+    if (press.key !== 'Enter' || press.shiftKey || press.nativeEvent.isComposing || window.matchMedia('(pointer: coarse)').matches) return
+    press.preventDefault()
+    press.currentTarget.form.requestSubmit()
+  }
   const submit = (submitted) => {
     submitted.preventDefault()
     const text = draft.trim()
-    if (!text) return
+    if (!text || status === 'closed') return
     atBottom.current = true
     send(text)
     onDraft('')
@@ -59,6 +90,7 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onSee
       <div className="chat-messages" ref={scroller} onScroll={onScroll}>
         {status === 'closed' ? <p className="chat-empty">{t('This chat is closed. The event was deleted, or you are no longer a participant.')}</p>
           : !messages.length && !pending.length && <p className="chat-empty">{t(loaded ? 'No messages yet. Say hi!' : unreachable ? 'Messages can’t be loaded right now. They will appear once you’re connected.' : 'Loading messages…')}</p>}
+        {hasOlder && <button className="chat-older" type="button" disabled={loadingOlder} onClick={showOlder}>{t(loadingOlder ? 'Loading messages…' : 'Show older messages')}</button>}
         {messages.map((message) => {
           const mine = message.author.id === session.user.id
           const read = mine ? readBy(message.id) : []
@@ -84,7 +116,7 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onSee
         ))}
       </div>
       {unseen && <button className="chat-unseen" type="button" onClick={() => { scroller.current.scrollTop = scroller.current.scrollHeight }}><ArrowDown /> {t('New messages')}</button>}
-      <form className="chat-composer" onSubmit={submit}><input value={draft} onChange={(change) => onDraft(change.target.value)} type="text" maxLength={1000} disabled={status === 'closed'} placeholder={t('Message the group')} aria-label={t('Chat message')} /><button type="submit" className="chat-send" aria-label={t('Send message')}><Send /></button></form>
+      <form className="chat-composer" onSubmit={submit}><textarea ref={box} rows={1} value={draft} onChange={(change) => onDraft(change.target.value)} onKeyDown={onKeyDown} maxLength={1000} disabled={status === 'closed'} placeholder={t('Message the group')} aria-label={t('Chat message')} /><button type="submit" className="chat-send" aria-label={t('Send message')}><Send /></button></form>
     </aside>
   )
 }

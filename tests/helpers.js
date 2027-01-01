@@ -48,5 +48,5 @@ export async function createEvent(page, { title = 'Nobar Bola', date = '2027-01-
 
 export const card = (page, title) => page.locator('.event-card', { hasText: title })
 export const detail = (page) => page.locator('.event-detail-panel')
-export const messageBox = (page) => page.locator('.chat-composer input[type=text]')
+export const messageBox = (page) => page.locator('.chat-composer input[type=text], .chat-composer textarea')
 export const openDetail = (page, title) => card(page, title).locator('.event-title').click()

@@ -14,6 +14,7 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
   const reported = useRef(0) // pesan terakhir yang sudah dilaporkan terbaca
   const [status, setStatus] = useState('connecting') // connecting, live, closed (bukan peserta, atau acaranya dihapus)
   const [loaded, setLoaded] = useState(false)
+  const [hasOlder, setHasOlder] = useState(false)
   const [unreachable, setUnreachable] = useState(false)
   const known = useRef(new Map())
   const waiting = useRef([])
@@ -55,11 +56,18 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
     for (;;) {
       const list = await call('GET', after ? `${path}?after=${after}` : path)
       receive(list)
+      if (!after) setHasOlder(list.length === PAGE)
       if (!after || list.length < PAGE) break
       after = list.at(-1).id
     }
     setLoaded(true)
     setUnreachable(false)
+  }, [call, path, receive])
+
+  const loadOlder = useCallback(async () => {
+    const list = await call('GET', `${path}?before=${Math.min(...known.current.keys())}`)
+    receive(list)
+    setHasOlder(list.length === PAGE)
   }, [call, path, receive])
 
   useEffect(() => {
@@ -152,5 +160,5 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
     changeWaiting(waiting.current.map((other) => (other.key === key ? { ...other, failed: false } : other)))
     deliver(item, true)
   }
-  return { messages, readers, markRead, loadReaders, pending, status, loaded, unreachable, send, resend }
+  return { messages, hasOlder, loadOlder, readers, markRead, loadReaders, pending, status, loaded, unreachable, send, resend }
 }

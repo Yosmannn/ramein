@@ -16,7 +16,7 @@ function EventCard({ event, index, count, saved, going, unread, origin, onOpen, 
             <button className={`icon-button ${saved ? 'saved' : ''}`} type="button" onClick={onSave} aria-label={t(saved ? 'Unsave event' : 'Save event')}><Bookmark /></button>
             {going && <button className="icon-button chat-event-button" type="button" onClick={onChat} aria-label={t('Open event chat')}><MessageCircle />{unread && <b className="unread-dot" aria-label={t('New messages')} />}</button>}
           </div>
-          {isHost(event) && going ? <span className="host-label">{t('Your event')}</span> : <button className={`going-button ${going ? 'going' : ''}`} type="button" onClick={onJoin}>{going ? t('Leave') : t('Join in!')}</button>}
+          {isHost(event) && going ? <span className="host-label">{t('Your event')}</span> : <button className={`going-button ${going ? 'going' : ''}`} type="button" onClick={onJoin}>{going ? t('Leave') : t(event.capacity && count >= event.capacity ? 'Event full' : 'Join in!')}</button>}
         </div>
       </div>
     </article>
