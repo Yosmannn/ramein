@@ -24,10 +24,10 @@ function EventDetail({ event, known, count, going, area, origin, profile, onClos
         <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(event.id) ? 'M' : hostInitial}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(event.id) ? 'Maya' : event.from || t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
         <div className="detail-attendees"><strong>{count}{event.capacity ? ` / ${event.capacity}` : ''} {t('people')}</strong><div className="detail-faces">{isStarter(event.id) ? <><span>M</span><span>L</span><span>J</span></> : <>{event.from && <span>{hostInitial}</span>}{going && <span>{myInitial}</span>}</>}</div></div>
         <div className="detail-actions">
-          <button className="detail-chat" type="button" onClick={onChat}><MessageCircle /> {t('Chat')}</button>
+          {!event.remote && <button className="detail-chat" type="button" onClick={onChat}><MessageCircle /> {t('Chat')}</button>}
           {!ended && !(isHost(event) && going) && <button className={`detail-going ${going ? 'going' : ''}`} type="button" onClick={onJoin}>{going ? t('Leave event') : t('Join in!')}</button>}
         </div>
-        {event.from && !ended && <p className="link-note">{t('{name} can’t see that you joined yet. Let them know directly.', { name: event.from })}</p>}
+        {event.from && !event.remote && !ended && <p className="link-note">{t('{name} can’t see that you joined yet. Let them know directly.', { name: event.from })}</p>}
         {!ended && (
           <details className="detail-calendar">
             <summary><CalendarPlus /> {t('Add to calendar')}</summary>
@@ -42,13 +42,13 @@ function EventDetail({ event, known, count, going, area, origin, profile, onClos
             <button type="button" onClick={onSave}><Bookmark /> {t('Save event')}</button>
           </div>
         )}
-        {known && !isStarter(event.id) && (
+        {known && !isStarter(event.id) && (!event.remote || event.mine) && (
           <div className="detail-owner-actions">
             {isHost(event) && <button type="button" onClick={onEdit}><Pencil /> {t('Edit')}</button>}
             <button type="button" className="danger" onClick={onDelete}><Trash2 /> {t('Delete')}</button>
           </div>
         )}
-        <div className="detail-secondary-actions"><button type="button" onClick={onShare}><Share2 /> {t('Share')}</button><button type="button" onClick={onReport}><Flag /> {t('Report')}</button></div>
+        <div className="detail-secondary-actions"><button type="button" onClick={onShare}><Share2 /> {t('Share')}</button>{!event.remote && <button type="button" onClick={onReport}><Flag /> {t('Report')}</button>}</div>
       </div>
     </aside>
   )

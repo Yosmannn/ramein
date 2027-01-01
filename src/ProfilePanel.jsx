@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, Pencil, X } from 'lucide-react'
+import { ChevronRight, LogIn, LogOut, Pencil, X } from 'lucide-react'
 import { cardImage, getStart } from './events.js'
 import { locale, t } from './i18n.js'
 import InstallApp from './InstallApp.jsx'
@@ -7,7 +7,7 @@ import PhotoInput from './PhotoInput.jsx'
 import { defaultProfile } from './storage.js'
 
 // onSave mengembalikan false kalau profil gagal disimpan, supaya isian tidak hilang
-function ProfilePanel({ profile, history, joinedCount, savedCount, eventCount, onSave, onOpenEvent, onClose }) {
+function ProfilePanel({ account, onSignIn, onSignOut, profile, history, joinedCount, savedCount, eventCount, onSave, onOpenEvent, onClose }) {
   const [editing, setEditing] = useState(false)
   const submit = (submitted) => {
     submitted.preventDefault()
@@ -33,6 +33,19 @@ function ProfilePanel({ profile, history, joinedCount, savedCount, eventCount, o
         </form>
       )}
       <div className="profile-stats"><div><strong>{joinedCount}</strong><span>{t('Joined')}</span></div><div><strong>{savedCount}</strong><span>{t('Saved')}</span></div><div><strong>{eventCount}</strong><span>{t('Local events')}</span></div></div>
+      <section className="account-box">
+        {account ? (
+          <>
+            <p>{t('Signed in as {name}', { name: account.name })}</p>
+            <div><button type="button" onClick={() => onSignOut(false)}><LogOut /> {t('Sign out')}</button><button type="button" className="quiet" onClick={() => onSignOut(true)}>{t('Sign out on all phones')}</button></div>
+          </>
+        ) : (
+          <>
+            <p>{t('Sign in to share events with others and join theirs.')}</p>
+            <div><button type="button" onClick={onSignIn}><LogIn /> {t('Create account or sign in')}</button></div>
+          </>
+        )}
+      </section>
       <InstallApp />
       <section className="history" aria-labelledby="history-title">
         <h3 id="history-title">{t('Finished events')}</h3>

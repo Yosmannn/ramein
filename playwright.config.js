@@ -15,5 +15,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
     launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined },
   },
-  webServer: { command: 'npm run preview -- --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI },
+  // dibangun terpisah dari dist, supaya tes memakai server tiruan dan bukan server yang sedang dipakai orang
+  webServer: {
+    command: 'npx vite build --outDir dist-tes && npx vite preview --outDir dist-tes --port 4173 --strictPort',
+    env: { VITE_API_URL: 'http://localhost:4100' },
+    url: 'http://localhost:4173',
+    reuseExistingServer: !process.env.CI,
+  },
 })

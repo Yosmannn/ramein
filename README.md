@@ -69,11 +69,12 @@ Folder `server/` berisi API Node.js + PostgreSQL. Aplikasi belum memakainya.
 | `GET /events` | Acara yang belum selesai, terdekat dulu |
 | `GET /events/:id` | Satu acara |
 | `POST /events` | Membuat acara (harus masuk) |
+| `PUT`, `DELETE /events/:id` | Mengubah dan menghapus acara (khusus penyelenggara) |
 | `POST`, `DELETE /events/:id/join` | Ikut dan keluar acara (harus masuk) |
 | `GET /events/:id/participants` | Nama peserta (harus masuk) |
 | `GET`, `POST /events/:id/messages` | Riwayat dan kirim pesan (khusus peserta) |
 | WebSocket `/live` | Mengantar pesan baru langsung ke semua peserta yang sedang tersambung |
-| `POST /auth/register`, `/auth/login`, `/auth/logout` | Daftar, masuk, keluar |
+| `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/logout-all` | Daftar, masuk, keluar, keluar dari semua HP |
 | `GET /auth/me` | Siapa yang sedang masuk |
 | `GET /health`, `/health/database` | Memeriksa server, dan database |
 
@@ -87,7 +88,7 @@ npm test               # memakai database sementara, bukan Neon
 
 Server ini dipasang di Vercel sebagai proyek kedua dengan Root Directory `server` (lihat `server/vercel.json`). Percobaan login dibatasi 10 kali per email dalam 15 menit.
 
-Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, lalu `005_percobaan.sql`. `002_contoh.sql` hanya untuk latihan.
+Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, `005_percobaan.sql`, lalu `006_rincian_acara.sql`. `002_contoh.sql` hanya untuk latihan.
 
 ## Monitoring (opsional)
 

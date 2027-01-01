@@ -19,6 +19,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Pasang server untuk tes
+        run: npm ci
+        working-directory: server
       - name: Periksa penulisan kode
         run: npm run lint
       - name: Bangun aplikasi

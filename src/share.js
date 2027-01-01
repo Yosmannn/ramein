@@ -16,6 +16,7 @@ const decode = (text) => {
 export function eventUrl(event, hostName) {
   const start = `${window.location.origin}/${MARK}`
   if (isStarter(event.id)) return `${start}${event.id}`
+  if (event.remote) return `${start}s${-event.id}` // ada di server, jadi cukup nomornya
   if (!event.date || !event.clock) return '' // acara dari versi lama tanpa jadwal lengkap
   return start + encode([
     event.id, event.title, categories.indexOf(event.category), event.date, event.clock, event.location,
@@ -29,6 +30,7 @@ const inRange = (value, min, max) => typeof value === 'number' && value >= min &
 
 export function parseEvent(text) {
   if (/^[1-4]$/.test(text)) return { id: Number(text) }
+  if (/^s[1-9]\d{0,8}$/.test(text)) return { id: -Number(text.slice(1)), remote: true }
   try {
     const [id, title, category, date, clock, location, lat, lng, capacity, description, from, rev] = decode(text)
     const valid = Number.isSafeInteger(id) && id > 4 && isText(title, 80) && Number.isInteger(category) && categories[category]

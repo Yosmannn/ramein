@@ -4,11 +4,11 @@ import { createServer } from '../src/server.js'
 
 // PostgreSQL sementara di memori: tes tidak pernah menyentuh database Neon
 export async function startServer(db = new PGlite(), options = {}) {
-  if (!options.shared) for (const file of ['001_tabel.sql', '003_sesi.sql', '004_chat.sql', '005_percobaan.sql']) {
+  if (!options.shared) for (const file of ['001_tabel.sql', '003_sesi.sql', '004_chat.sql', '005_percobaan.sql', '006_rincian_acara.sql']) {
     await (db.exec ?? db.query).call(db, await readFile(new URL(`../db/${file}`, import.meta.url), 'utf8'))
   }
   const server = createServer(db, options)
-  await new Promise((resolve) => server.http.listen(0, resolve))
+  await new Promise((resolve) => server.http.listen(options.port ?? 0, resolve))
   const { port } = server.http.address()
 
   const call = async (method, path, { body, token } = {}) => {
