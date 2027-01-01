@@ -7,7 +7,7 @@ import PhotoInput from './PhotoInput.jsx'
 import { defaultProfile } from './storage.js'
 
 // onSave mengembalikan false kalau profil gagal disimpan, supaya isian tidak hilang
-function ProfilePanel({ account, onSignIn, onSignOut, profile, history, joinedCount, savedCount, eventCount, onSave, onOpenEvent, onClose }) {
+function ProfilePanel({ onDeleteAccount, account, onSignIn, onSignOut, profile, history, joinedCount, savedCount, eventCount, onSave, onOpenEvent, onClose }) {
   const [editing, setEditing] = useState(false)
   const submit = async (submitted) => {
     submitted.preventDefault()
@@ -38,6 +38,7 @@ function ProfilePanel({ account, onSignIn, onSignOut, profile, history, joinedCo
           <>
             <p>{t('Signed in as {name}', { name: account.name })}</p>
             <div><button type="button" onClick={() => onSignOut(false)}><LogOut /> {t('Sign out')}</button><button type="button" className="quiet" onClick={() => onSignOut(true)}>{t('Sign out on all phones')}</button></div>
+            <button type="button" className="delete-account-open" onClick={onDeleteAccount}>{t('Delete account')}</button>
           </>
         ) : (
           <>

@@ -15,6 +15,7 @@ import LanguageToggle from './LanguageToggle.jsx'
 import { getMessages } from './messages.js'
 import { track } from './monitoring.js'
 import { expandShortForms } from './places.js'
+import DeleteAccountDialog from './DeleteAccountDialog.jsx'
 import ReportSheet from './ReportSheet.jsx'
 import PlaceSheet from './PlaceSheet.jsx'
 import { findMe } from './location.js'
@@ -49,6 +50,7 @@ function App() {
   // lokasi yang dipilih pengguna; kosong berarti semua daerah
   const [place, setPlace] = useState(readPlace)
   const [placeOpen, setPlaceOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false) // peringatan hapus akun sedang terbuka
   const [reporting, setReporting] = useState(null) // acara yang sedang dilaporkan
   const [sortBy, setSortBy] = useState(place ? 'near' : 'soon')
   const origin = place?.coords
@@ -124,6 +126,8 @@ function App() {
   signInRef.current = signIn
   const reportingRef = useRef(null)
   reportingRef.current = reporting
+  const deletingRef = useRef(false)
+  deletingRef.current = deleting
 
   const persist = (key, value) => {
     if (store(key, value)) return
@@ -148,6 +152,7 @@ function App() {
       if (event.key === 'Escape') {
         if (signInRef.current) { setSignIn(null); return }
         if (reportingRef.current) { setReporting(null); return }
+        if (deletingRef.current) { setDeleting(false); return }
         setPlaceOpen(false)
         setProfileOpen(false)
         askCloseSheet()
@@ -388,7 +393,7 @@ function App() {
     setDetailEventId(null)
   }
   // Tombol Kembali di HP menutup panel yang terbuka, bukan langsung keluar dari aplikasi
-  const layerOpen = signIn !== null || placeOpen || reporting !== null || sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
+  const layerOpen = signIn !== null || deleting || placeOpen || reporting !== null || sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
   const openLinkRef = useRef(() => false)
   openLinkRef.current = openLink
   const goBack = useRef(() => {})
@@ -401,6 +406,7 @@ function App() {
     }
     const panelOpen = profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null
     if (signIn) setSignIn(null)
+    else if (deleting) setDeleting(false)
     else if (reporting) setReporting(null)
     else if (placeOpen) setPlaceOpen(false)
     else if (sheetOpen) askCloseSheet()
@@ -542,13 +548,21 @@ function App() {
     showToast(t(done ? 'You’re signed out' : 'Ramein’s server can’t be reached. Check your connection.'))
   }
 
+  const deleteAccount = () => withServer(async () => {
+    await server.deleteAccount()
+    setDeleting(false)
+    setSeen({})
+    track('account_deleted', {})
+    showToast(t('Your account and everything in it were deleted.'))
+  })
+
   // acara dari link belum tentu ada di daftar
   const knownDetail = events.find((event) => event.id === detailEventId)
   const detailEvent = knownDetail || (linkEvent && linkEvent.id === detailEventId ? linkEvent : null)
 
   return (
     <div className="app-shell">
-      <header className="topbar" inert={sheetOpen || placeOpen || reporting !== null || signIn !== null}>
+      <header className="topbar" inert={sheetOpen || placeOpen || reporting !== null || deleting || signIn !== null}>
         <button className="brand" type="button" onClick={() => goTo('discover')}><span className="brand-mark"><Radar /></span><span>Ramein</span></button>
         <nav className="main-nav" aria-label={t('Primary navigation')}>
           <button className={`nav-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => setView('discover')}><Compass /><span>{t('Discover')}</span></button>
@@ -558,7 +572,7 @@ function App() {
         <button className="profile-button" type="button" aria-label={t('Open profile')} onClick={() => setProfileOpen((open) => !open)}><img src={profile.photo} alt="Profile" /></button>
       </header>
 
-      <main inert={sheetOpen || placeOpen || reporting !== null || signIn !== null}>
+      <main inert={sheetOpen || placeOpen || reporting !== null || deleting || signIn !== null}>
         {isOffline && <div className="offline-banner" role="status"><WifiOff /> {t('You’re offline. Data is saved on this device; location suggestions are limited.')}</div>}
         {!isOffline && server.unreachable && <div className="offline-banner" role="status"><WifiOff /> {t('Events from others could not be refreshed. Ramein will try again.')}</div>}
         {reminders.length > 0 && (
@@ -611,7 +625,7 @@ function App() {
         </section>
       </main>
 
-      <nav className="bottom-nav" inert={sheetOpen || placeOpen || reporting !== null || signIn !== null} aria-label={t('Mobile navigation')}>
+      <nav className="bottom-nav" inert={sheetOpen || placeOpen || reporting !== null || deleting || signIn !== null} aria-label={t('Mobile navigation')}>
         <button className={`bottom-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => goTo('discover')}><Compass /><span>{t('Explore')}</span></button>
         <button className={`bottom-tab ${view === 'saved' ? 'active' : ''}`} type="button" onClick={() => goTo('saved')}><Bookmark /><span>{t('Saved')}</span></button>
         <button className="bottom-create" type="button" aria-label={t('Create event')} onClick={openCreate}><Plus /></button>
@@ -638,7 +652,7 @@ function App() {
       {profileOpen && (
         <>
           <button className="profile-backdrop" type="button" aria-label={t('Close profile')} onClick={() => setProfileOpen(false)} />
-          <ProfilePanel account={server.session?.user} onSignIn={() => setSignIn({})} onSignOut={signOut} profile={profile} history={history} joinedCount={goingIds.size} savedCount={events.filter((event) => savedIds.has(event.id)).length} eventCount={events.filter((event) => (event.remote ? event.mine : isHost(event))).length}
+          <ProfilePanel onDeleteAccount={() => setDeleting(true)} account={server.session?.user} onSignIn={() => setSignIn({})} onSignOut={signOut} profile={profile} history={history} joinedCount={goingIds.size} savedCount={events.filter((event) => savedIds.has(event.id)).length} eventCount={events.filter((event) => (event.remote ? event.mine : isHost(event))).length}
             onSave={saveProfile} onOpenEvent={(id) => { setProfileOpen(false); setDetailEventId(id) }} onClose={() => setProfileOpen(false)} />
         </>
       )}
@@ -670,6 +684,7 @@ function App() {
           onClose={() => setChatEventId(null)} onOpenDetail={() => { setDetailEventId(chatEventId); setChatEventId(null) }} onNotice={showToast} />
       )}
 
+      {deleting && server.session && <DeleteAccountDialog name={server.session.user.name} ownEvents={server.events.filter((event) => event.mine).length} onDelete={deleteAccount} onClose={() => setDeleting(false)} />}
       {reporting && <ReportSheet event={reporting} onSubmit={sendReport} onClose={() => setReporting(null)} />}
       {placeOpen && <PlaceSheet place={place} onChoose={choosePlace} onClose={() => setPlaceOpen(false)} />}
       {signIn && <AccountSheet reason={signIn.reason} lang={lang} name={profile.name === defaultProfile.name ? '' : profile.name} onSubmit={finishSignIn} onClose={() => setSignIn(null)} />}
