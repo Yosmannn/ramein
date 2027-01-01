@@ -41,7 +41,7 @@ Lalu buka http://localhost:5173.
 
 ## Tes otomatis
 
-34 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
+35 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
 
 ```bash
 npx playwright install chromium   # sekali saja
