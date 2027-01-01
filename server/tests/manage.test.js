@@ -90,3 +90,20 @@ test('keluar dari semua HP mematikan semua token pengguna itu saja', async () =>
   assert.equal((await call('GET', '/auth/me', { token: token.sari })).status, 401)
   assert.equal((await call('GET', '/auth/me', { token: token.budi })).status, 200)
 })
+
+test('acara yang persis sama tidak dibuat dua kali, karena jawabannya bisa hilang di jalan', async () => {
+  token.nina = (await call('POST', '/auth/register', { body: { name: 'Nina', email: 'nina@contoh.com', password: 'password-tes' } })).body.token
+  const body = nobar({ title: 'Terkirim Ulang' })
+  const first = await call('POST', '/events', { token: token.nina, body })
+  const again = await call('POST', '/events', { token: token.nina, body })
+  assert.deepEqual([first.status, again.status, again.body.id], [201, 200, first.body.id])
+  assert.notEqual((await call('POST', '/events', { token: token.budi, body })).body.id, first.body.id)
+})
+
+test('nama akun bisa diganti oleh pemiliknya, dan terlihat di acaranya', async () => {
+  const { id } = await create('budi')
+  assert.equal((await call('PUT', '/auth/me', { body: { name: 'Siapa' } })).status, 401)
+  assert.equal((await call('PUT', '/auth/me', { token: token.budi, body: { name: ' ' } })).status, 400)
+  assert.equal((await call('PUT', '/auth/me', { token: token.budi, body: { name: 'Budi Baru' } })).body.name, 'Budi Baru')
+  assert.equal((await call('GET', `/events/${id}`)).body.host, 'Budi Baru')
+})

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import GoogleButton from './GoogleButton.jsx'
+import { serverMessage } from './api.js'
 import { t } from './i18n.js'
 
-const explain = (error, mode) => ({
+const explain = (error, mode, lang) => ({
   0: t('Ramein’s server can’t be reached. Check your connection.'),
   401: t(mode === 'google' ? 'Google sign-in failed. Try again.' : 'Wrong email or password.'),
   409: t(mode === 'google' ? 'This email already has a password account. Sign in with that password.' : 'This email already has an account. Sign in instead.'),
   429: t('Too many attempts. Wait a few minutes, then try again.'),
-}[error.status] || error.message || t('Something went wrong. Try again.'))
+}[error.status] || serverMessage(error, lang) || t('Something went wrong. Try again.'))
 
 // reason: kenapa diminta masuk, misalnya "untuk ikut acara ini"
 function AccountSheet({ reason, name, lang, onSubmit, onClose }) {
@@ -31,7 +32,7 @@ function AccountSheet({ reason, name, lang, onSubmit, onClose }) {
     try {
       await onSubmit(way, data)
     } catch (error) {
-      setProblem(explain(error, way))
+      setProblem(explain(error, way, lang))
       setBusy(false)
     }
   }

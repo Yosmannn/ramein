@@ -1,5 +1,11 @@
 // Menghubungi backend Ramein
 const API = (import.meta.env.VITE_API_URL || 'https://ramein-server.vercel.app').replace(/\/$/, '')
+// Pesan dari server berbahasa Indonesia; ini terjemahannya untuk tampilan bahasa Inggris
+const english = {
+  'Acara ini sudah penuh.': 'This event is full.', 'Acara ini sudah selesai.': 'This event has ended.', 'Waktu mulai sudah lewat.': 'That time has already passed.',
+  'Hanya penyelenggara yang bisa mengubah acara ini.': 'Only the host can change this event.', 'Email tidak valid.': 'That email is not valid.',
+}
+export const serverMessage = (error, lang) => (lang === 'en' ? english[error.message] : error.message)
 export const liveUrl = `${API.replace(/^http/, 'ws')}/live`
 
 export class ApiError extends Error {

@@ -41,7 +41,7 @@ Lalu buka http://localhost:5173.
 
 ## Tes otomatis
 
-42 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
+48 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
 
 ```bash
 npx playwright install chromium   # sekali saja
@@ -79,6 +79,7 @@ Folder `server/` berisi API Node.js + PostgreSQL. Aplikasi belum memakainya.
 | WebSocket `/live` | Mengantar pesan baru langsung ke semua peserta yang sedang tersambung |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/logout-all` | Daftar, masuk, keluar, keluar dari semua HP |
 | `POST /auth/google` | Masuk dengan surat keterangan (ID token) dari Google |
+| `GET`, `PUT /auth/me` | Melihat akun dan mengganti nama |
 | `GET /auth/me` | Siapa yang sedang masuk |
 | `GET /health`, `/health/database` | Memeriksa server, dan database |
 
