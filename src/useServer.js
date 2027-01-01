@@ -25,7 +25,7 @@ export function useServer({ onSignedOut }) {
     setSession(next)
     // milik siapa dan siapa yang ikut hanya berlaku untuk akun tadi
     if (!next) setEvents((list) => list.filter((event) => !event.ended).map((event) => ({
-      ...event, mine: false, joinedByMe: false, attendees: event.attendees + (event.joinedByMe ? 1 : 0), from: event.from || before,
+      ...event, mine: false, joinedByMe: false, lastMessage: null, attendees: event.attendees + (event.joinedByMe ? 1 : 0), from: event.from || before,
     })))
   }, [])
 
@@ -70,6 +70,14 @@ export function useServer({ onSignedOut }) {
       window.removeEventListener('storage', onStorage)
     }
   }, [refresh, token])
+
+  // Selama Ramein terbuka, pesan baru dicek tiap menit. Hanya untuk yang punya obrolan, supaya server bisa tidur.
+  const hasChat = Boolean(token) && events.some((event) => event.joinedByMe && !event.ended)
+  useEffect(() => {
+    if (!hasChat) return undefined
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') refresh() }, 60000)
+    return () => window.clearInterval(timer)
+  }, [hasChat, refresh])
 
   const put = (answer) => {
     changes.current += 1

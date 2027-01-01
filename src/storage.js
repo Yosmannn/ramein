@@ -32,6 +32,12 @@ export function readSession() {
   return isObject(stored) && typeof stored.token === 'string' && isObject(stored.user) && typeof stored.user.name === 'string' ? stored : null
 }
 
+// Pesan terakhir yang sudah dibaca di HP ini, per acara di server: { nomor acara: nomor pesan }
+export function readSeen() {
+  const stored = read('local-loop-seen')
+  return isObject(stored) ? Object.fromEntries(Object.entries(stored).filter(([, id]) => isId(id))) : {}
+}
+
 // Token yang belum sempat dimatikan di server
 export function readSignOuts() {
   const stored = read('local-loop-signouts')

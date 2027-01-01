@@ -1,18 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, CheckCheck, Info, Plus, Send } from 'lucide-react'
-import { getTimeLabel, isStarter } from './events.js'
+import { useEffect, useRef } from 'react'
+import { ArrowLeft, Check, Info, Plus, Send } from 'lucide-react'
+import { getTimeLabel } from './events.js'
 import { t } from './i18n.js'
 import { authorName, formatSentAt, messageText } from './messages.js'
 
 function ChatPanel({ event, messages, count, draft, vote, onDraft, onSend, onVote, onClose, onOpenDetail, onNotice }) {
-  const [receiptIndex, setReceiptIndex] = useState(null)
   const chatScroll = useRef(null)
   useEffect(() => {
     chatScroll.current.scrollTop = chatScroll.current.scrollHeight
   }, [messages.length])
 
   const send = (message) => {
-    onSend({ author: 'You', at: Date.now(), ...message, mine: true, receipt: 'read', readBy: ['Maya', 'Leo'] })
+    onSend({ author: 'You', at: Date.now(), ...message, mine: true })
   }
   const submit = (submitted) => {
     submitted.preventDefault()
@@ -20,7 +19,6 @@ function ChatPanel({ event, messages, count, draft, vote, onDraft, onSend, onVot
     if (!text) return
     send({ text })
     onDraft('')
-    setReceiptIndex(messages.length)
   }
   const attachFile = (change) => {
     const file = change.target.files?.[0]
@@ -31,7 +29,6 @@ function ChatPanel({ event, messages, count, draft, vote, onDraft, onSend, onVot
   }
   const sharePlan = () => {
     send({ text: t('Planning update: meet at the main entrance, then decide the next stop together.') })
-    setReceiptIndex(messages.length)
     onNotice(t('Plan shared with the group'))
   }
 
@@ -42,31 +39,13 @@ function ChatPanel({ event, messages, count, draft, vote, onDraft, onSend, onVot
       <div className="chat-messages" ref={chatScroll}><div className="chat-day">{t('Messages')}</div>{messages.map((message, index) => (
         <div className={`chat-message ${message.mine ? 'mine' : 'theirs'}`} key={index}>
           <span className="chat-author">{authorName(message)}</span>
-          <button className={`chat-bubble ${message.attachment ? 'with-attachment' : ''}`} type="button" onClick={() => message.mine && setReceiptIndex(receiptIndex === index ? null : index)}>{message.attachment && <span className="attachment-label">{t('Attachment')}</span>}<span>{messageText(message)}</span></button>
+          <div className={`chat-bubble ${message.attachment ? 'with-attachment' : ''}`}>{message.attachment && <span className="attachment-label">{t('Attachment')}</span>}<span>{messageText(message)}</span></div>
           <span className={`chat-time ${message.mine ? 'with-receipt' : ''}`}>
             {formatSentAt(message.at)}
-            {message.mine && (isStarter(event.id) ? <CheckCheck className="read" aria-label={t('Read')} /> : <Check aria-label={t('Sent')} />)}
+            {message.mine && <Check aria-label={t('Sent')} />}
           </span>
         </div>
       ))}</div>
-      {/* pembaca contoh hanya ada di acara bawaan */}
-      {receiptIndex !== null && isStarter(event.id) && (() => {
-        const receiptMessage = messages[receiptIndex]
-        if (!receiptMessage?.mine) return null
-        return (
-          <button
-            type="button"
-            className="read-bubble"
-            onClick={() => setReceiptIndex(null)}
-            aria-label={t('Close read details')}
-          >
-            <span>{t('Read by')}</span>
-            {(receiptMessage.readBy || ['Maya', 'Leo']).map((name) => (
-              <span className="read-avatar" title={name} key={name}>{name[0]}</span>
-            ))}
-          </button>
-        )
-      })()}
       <form className="chat-composer" onSubmit={submit}><label className="chat-add"><Plus /><input className="file-input" type="file" onChange={attachFile} aria-label={t('Add attachment')} /></label><input value={draft} onChange={(change) => onDraft(change.target.value)} type="text" maxLength={1000} placeholder={t('Message the group')} aria-label={t('Chat message')} /><button type="submit" className="chat-send" aria-label={t('Send message')}><Send /></button></form>
     </aside>
   )

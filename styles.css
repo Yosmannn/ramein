@@ -293,8 +293,6 @@ main { width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 42px 48px; 
 .chat-time svg { width: 13px; height: 13px; }
 .chat-time svg.read { color: #3c86e8; }
 .chat-message.mine { position: relative; }
-.read-bubble { position: absolute; z-index: 8; right: 12px; bottom: 72px; min-height: 30px; display: flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 15px; background: white; color: var(--muted); box-shadow: 0 5px 14px rgba(32,35,31,.12); padding: 3px 5px 3px 10px; font-size: 10px; font-weight: 800; }
-.read-bubble .read-avatar { width: 22px; height: 22px; border: 2px solid white; border-radius: 50%; display: grid; place-items: center; margin-left: -4px; background: var(--lime); color: var(--ink); font-size: 9px; }
 .read-popup-bottom { position: absolute; right: 12px; bottom: 72px; min-width: 155px; }
 .read-popup-close { position: absolute; right: 7px; top: 5px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 16px; line-height: 20px; }
 .read-popover-title { color: var(--muted); font-size: 9px; font-weight: 800; text-transform: uppercase; }
@@ -413,7 +411,7 @@ main { width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 42px 48px; 
 .event-card:nth-child(n+4) { animation-delay: .15s; }
 .sheet-backdrop.open, .profile-backdrop { animation: fade .2s ease; }
 .event-sheet, .event-detail-panel, .profile-panel, .chat-panel.open { animation: pop .28s cubic-bezier(.2,.8,.2,1); }
-.toast.show, .read-bubble, .chat-message, .preferences-sheet { animation: rise .22s ease; }
+.toast.show, .chat-message, .preferences-sheet { animation: rise .22s ease; }
 button { transition: scale .12s ease; }
 button:active { scale: .96; }
 
@@ -733,3 +731,15 @@ button.location-button { max-width: 100%; text-align: left; cursor: pointer; }
 .plan-item > span { min-width: 0; overflow-wrap: anywhere; }
 .chat-unseen { position: absolute; z-index: 2; bottom: 76px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 13px; font-weight: 700; box-shadow: 0 4px 12px rgba(32, 35, 31, .25); }
 .chat-unseen svg { width: 15px; }
+
+/* Pesan belum dibaca */
+.unread-dot { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid #fff; border-radius: 999px; background: #d4351c; color: #fff; font-size: 10px; font-weight: 800; line-height: 1; }
+.unread-dot:empty { min-width: 14px; width: 14px; height: 14px; padding: 0; }
+.bottom-tab .unread-dot { position: absolute; top: 4px; left: calc(50% + 4px); }
+.chat-event-button { position: relative; }
+.chat-event-button .unread-dot { position: absolute; top: -4px; right: -4px; }
+.chat-item.unread .chat-item-text > span { color: var(--ink); font-weight: 800; }
+
+/* Dibaca oleh */
+.live-chat button.chat-bubble { border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.chat-readers { justify-self: end; max-width: 100%; color: #4b4f45; font-size: 12px; text-align: right; overflow-wrap: anywhere; }

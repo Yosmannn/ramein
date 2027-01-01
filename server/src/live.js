@@ -48,10 +48,16 @@ export function createLive(db, { heartbeat = 30 * 1000, checkEvery = 2000 } = {}
   async function publish(message) {
     if (delivered.has(message.id)) return // sudah diantar
     remember([message])
+    await toMembers(message.event_id, { type: 'message', message })
+  }
+  // Tanda dibaca hanya diantar oleh salinan server ini; HP di salinan lain mengambilnya sendiri secara berkala
+  const publishRead = (eventId, person) => toMembers(eventId, { type: 'read', event_id: eventId, person })
+
+  async function toMembers(eventId, packet) {
     if (!sockets.size) return
-    const { rows } = await db.query('SELECT user_id FROM participants WHERE event_id = $1', [message.event_id])
+    const { rows } = await db.query('SELECT user_id FROM participants WHERE event_id = $1', [eventId])
     const members = new Set(rows.map((row) => row.user_id))
-    const data = JSON.stringify({ type: 'message', message })
+    const data = JSON.stringify(packet)
     for (const socket of sockets) {
       if (members.has(socket.session.user.id) && socket.readyState === socket.OPEN) socket.send(data)
     }
@@ -102,6 +108,7 @@ export function createLive(db, { heartbeat = 30 * 1000, checkEvery = 2000 } = {}
       })
     },
     publish,
+    publishRead,
     endSession(tokenHash) {
       for (const socket of sockets) if (socket.session.tokenHash === tokenHash) socket.close(4401, 'Sudah keluar')
     },
