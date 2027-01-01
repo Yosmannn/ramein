@@ -14,6 +14,7 @@ const eventsWhere = (condition) => `
          COUNT(participants.user_id)::int AS joined,
          COALESCE(events.creator_id = $1::int, false) AS mine,
          COALESCE(bool_or(participants.user_id = $1::int), false) AS joined_by_me,
+         COALESCE(MAX(participants.last_read_id) FILTER (WHERE participants.user_id = $1::int), 0) AS last_read_id,
          -- isi obrolan hanya untuk peserta, jadi orang lain selalu mendapat NULL
          CASE WHEN bool_or(participants.user_id = $1::int) THEN (
            SELECT json_build_object('id', messages.id, 'body', left(messages.body, 100), 'author', authors.name, 'mine', messages.user_id = $1::int)
@@ -323,6 +324,34 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
     // Dikerjakan sebelum menjawab, karena Vercel bisa menidurkan server begitu jawabannya terkirim.
     await live.publish(message).catch((error) => console.error('Gagal mengantar pesan:', error.message))
     response.status(201).json(message)
+  })
+
+  // Siapa sudah membaca sampai pesan nomor berapa
+  app.get('/events/:id/reads', requireUser, requireMember, async (request, response) => {
+    const { rows } = await db.query(
+      `SELECT users.id, users.name, participants.joined_at, participants.last_read_id FROM participants
+       JOIN users ON users.id = participants.user_id
+       WHERE participants.event_id = $1 ORDER BY participants.joined_at, users.id`,
+      [request.eventId],
+    )
+    response.json(rows)
+  })
+
+  app.post('/events/:id/reads', requireUser, requireMember, async (request, response) => {
+    const messageId = check.messageId(String(request.body?.message_id))
+    // Hanya bisa maju, dan tidak melewati pesan yang benar-benar ada di acara ini
+    const { rows: [read] } = await db.query(
+      `UPDATE participants SET last_read_id = newest.id
+       FROM (SELECT MAX(id) AS id FROM messages WHERE event_id = $1 AND id <= $3) AS newest
+       WHERE participants.event_id = $1 AND participants.user_id = $2 AND participants.last_read_id < newest.id
+       RETURNING participants.last_read_id`,
+      [request.eventId, request.user.id, messageId],
+    )
+    if (read) {
+      const person = { ...request.user, last_read_id: read.last_read_id }
+      await live.publishRead(request.eventId, person).catch((error) => console.error('Gagal mengantar tanda dibaca:', error.message))
+    }
+    response.status(204).end()
   })
 
   app.use((request, response) => response.status(404).json({ error: 'Alamat tidak ditemukan.' }))

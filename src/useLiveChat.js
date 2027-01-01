@@ -10,6 +10,8 @@ const byId = (a, b) => a.id - b.id
 export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
   const [messages, setMessages] = useState([])
   const [pending, setPending] = useState([]) // belum dijawab server: { key, body, since, failed }
+  const [readers, setReaders] = useState([]) // peserta dan pesan terakhir yang dibacanya: { id, name, joined_at, last_read_id }
+  const reported = useRef(0) // pesan terakhir yang sudah dilaporkan terbaca
   const [status, setStatus] = useState('connecting') // connecting, live, closed (bukan peserta, atau acaranya dihapus)
   const [loaded, setLoaded] = useState(false)
   const [unreachable, setUnreachable] = useState(false)
@@ -39,6 +41,14 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
     setMessages([...known.current.values()].sort(byId))
   }, [changeWaiting, userId])
 
+  const loadReaders = useCallback(() => call('GET', `/events/${-eventId}/reads`).then(setReaders, () => {}), [call, eventId])
+  const markRead = useCallback((id) => {
+    if (id <= reported.current) return
+    const before = reported.current
+    reported.current = id
+    call('POST', `/events/${-eventId}/reads`, { message_id: id }).catch(() => { if (reported.current === id) reported.current = before })
+  }, [call, eventId])
+
   // Mengambil pesan yang terlewat selama sambungan putus
   const catchUp = useCallback(async () => {
     let after = Math.max(0, newest() - OVERLAP)
@@ -57,7 +67,7 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
     let retry
     let tries = 0
     open.current = true
-    const sync = () => catchUp().catch((error) => {
+    const sync = () => catchUp().then(loadReaders).catch((error) => {
       if (error.status === 403 || error.status === 404) { stop(); setStatus('closed') }
       else setUnreachable(true)
     })
@@ -71,6 +81,8 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
         const packet = JSON.parse(data)
         if (packet.type === 'ready') { tries = 0; setStatus('live'); sync() }
         else if (packet.type === 'message' && packet.message.event_id === -eventId) receive([packet.message])
+        // daftarnya diambil utuh, karena bisa saja ada peserta yang baru bergabung
+        else if (packet.type === 'read' && packet.event_id === -eventId) loadReaders()
       }
       current.onclose = ({ code }) => {
         if (socket !== current) return
@@ -109,7 +121,7 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
       const failed = waiting.current.filter((item) => item.failed)
       if (failed.length) unsent.current(failed.map((item) => item.body).join('\n'))
     }
-  }, [call, catchUp, eventId, receive, token])
+  }, [call, catchUp, eventId, loadReaders, receive, token])
 
   const isWaiting = (key) => waiting.current.some((item) => item.key === key)
   // satu per satu, supaya urutannya sama dengan urutan mengetik
@@ -140,5 +152,5 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
     changeWaiting(waiting.current.map((other) => (other.key === key ? { ...other, failed: false } : other)))
     deliver(item, true)
   }
-  return { messages, pending, status, loaded, unreachable, send, resend }
+  return { messages, readers, markRead, loadReaders, pending, status, loaded, unreachable, send, resend }
 }

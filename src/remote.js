@@ -11,6 +11,7 @@ export function fromServer(event) {
     mine: event.mine,
     joinedByMe: event.joined_by_me,
     lastMessage: event.last_message ?? null,
+    lastRead: event.last_read_id ?? 0,
     title: event.title,
     category: event.category,
     description: event.description,

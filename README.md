@@ -41,7 +41,7 @@ Lalu buka http://localhost:5173.
 
 ## Tes otomatis
 
-55 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
+57 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
 
 ```bash
 npx playwright install chromium   # sekali saja
@@ -92,7 +92,7 @@ npm test               # memakai database sementara, bukan Neon
 
 Server ini dipasang di Vercel sebagai proyek kedua dengan Root Directory `server` (lihat `server/vercel.json`). Percobaan login dibatasi 10 kali per email dalam 15 menit.
 
-Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, `005_percobaan.sql`, `006_rincian_acara.sql`, lalu `007_google.sql`. `002_contoh.sql` hanya untuk latihan.
+Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, `005_percobaan.sql`, `006_rincian_acara.sql`, `007_google.sql`, lalu `008_dibaca.sql`. `002_contoh.sql` hanya untuk latihan.
 
 ## Monitoring (opsional)
 

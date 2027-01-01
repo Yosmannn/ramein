@@ -157,3 +157,34 @@ test('pesan terakhir di daftar acara hanya terlihat oleh pesertanya', async () =
   assert.equal((await last(budi)).mine, false)
   await local.stop()
 })
+
+test('tanda dibaca: hanya maju, hanya untuk pesan acara ini, hanya untuk peserta, dan langsung diantar', async () => {
+  const local = await startServer()
+  const person = async (name) => (await local.call('POST', '/auth/register', { body: { name, email: `${name}@contoh.com`, password: 'password-tes' } })).body.token
+  const [sari, budi, asing] = [await person('sari'), await person('budi'), await person('asing')]
+  const create = async (title) => (await local.call('POST', '/events', { token: sari, body: { title, location: 'Tebet', starts_at: new Date(Date.now() + 86400000).toISOString(), capacity: 5 } })).body.id
+  const [id, other] = [await create('Nobar'), await create('Lain')]
+  await local.call('POST', `/events/${id}/join`, { token: budi })
+  const send = async (event, body) => (await local.call('POST', `/events/${event}/messages`, { token: sari, body: { body } })).body.id
+  const [first, second] = [await send(id, 'satu'), await send(id, 'dua')]
+  await send(other, 'acara lain')
+  const read = (token, message_id) => local.call('POST', `/events/${id}/reads`, { token, body: { message_id } })
+  const reads = async () => Object.fromEntries((await local.call('GET', `/events/${id}/reads`, { token: sari })).body.map((row) => [row.name, row.last_read_id]))
+
+  const phone = await local.connect(sari)
+  assert.equal((await phone.next()).type, 'ready')
+  assert.equal((await read(budi, first)).status, 204)
+  const packet = await phone.next()
+  assert.deepEqual([packet.type, packet.event_id, packet.person.name, packet.person.last_read_id], ['read', id, 'budi', first])
+  assert.deepEqual(await reads(), { sari: 0, budi: first })
+  await read(budi, 999999)
+  assert.equal((await reads()).budi, second)
+  await read(budi, first)
+  assert.equal((await reads()).budi, second)
+
+  assert.equal((await read(asing, first)).status, 403)
+  assert.equal((await local.call('GET', `/events/${id}/reads`, { token: asing })).status, 403)
+  for (const bad of ['abc', -1, null, 1.5]) assert.equal((await read(budi, bad)).status, 400)
+  phone.socket.close()
+  await local.stop()
+})

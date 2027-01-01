@@ -61,7 +61,7 @@ function App() {
     return storedLastChat !== null && joined.includes(storedLastChat) ? storedLastChat : (joined[0] || null)
   })
   const [seen, setSeen] = useState(readSeen)
-  const isUnread = (event) => Boolean(event.joinedByMe && event.lastMessage && !event.lastMessage.mine && event.lastMessage.id > (seen[event.id] || 0))
+  const isUnread = (event) => Boolean(event.joinedByMe && event.lastMessage && !event.lastMessage.mine && event.lastMessage.id > Math.max(seen[event.id] || 0, event.lastRead || 0))
   const [chatListOpen, setChatListOpen] = useState(false)
   // draf disimpan per acara supaya tidak terbawa ke obrolan lain
   const [drafts, setDrafts] = useState({})
