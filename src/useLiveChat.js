@@ -12,6 +12,7 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
   const [pending, setPending] = useState([]) // belum dijawab server: { key, body, since, failed }
   const [status, setStatus] = useState('connecting') // connecting, live, closed (bukan peserta, atau acaranya dihapus)
   const [loaded, setLoaded] = useState(false)
+  const [unreachable, setUnreachable] = useState(false)
   const known = useRef(new Map())
   const waiting = useRef([])
   const open = useRef(false)
@@ -48,6 +49,7 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
       after = list.at(-1).id
     }
     setLoaded(true)
+    setUnreachable(false)
   }, [call, path, receive])
 
   useEffect(() => {
@@ -57,6 +59,7 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
     open.current = true
     const sync = () => catchUp().catch((error) => {
       if (error.status === 403 || error.status === 404) { stop(); setStatus('closed') }
+      else setUnreachable(true)
     })
     const connect = () => {
       window.clearTimeout(retry)
@@ -137,5 +140,5 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
     changeWaiting(waiting.current.map((other) => (other.key === key ? { ...other, failed: false } : other)))
     deliver(item, true)
   }
-  return { messages, pending, status, loaded, send, resend }
+  return { messages, pending, status, loaded, unreachable, send, resend }
 }

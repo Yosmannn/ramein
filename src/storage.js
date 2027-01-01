@@ -32,6 +32,12 @@ export function readSession() {
   return isObject(stored) && typeof stored.token === 'string' && isObject(stored.user) && typeof stored.user.name === 'string' ? stored : null
 }
 
+// Token yang belum sempat dimatikan di server
+export function readSignOuts() {
+  const stored = read('local-loop-signouts')
+  return Array.isArray(stored) ? stored.filter((item) => typeof item === 'string').slice(-5) : []
+}
+
 // Lokasi yang dipilih: { label, coords }. near: posisi HP ini, bukan nama daerah. Hanya disimpan di HP.
 export function readPlace() {
   const stored = read('local-loop-place')

@@ -40,9 +40,6 @@ export function getCountdown(event) {
   return days === 1 ? t('Tomorrow') : t('In {n} days', { n: days })
 }
 
-// Label waktu dihitung dari tanggal event, bukan selalu "Today"
-const localTime = (label, clock) => (locale() === 'id-ID' ? label.replace(/\d{1,2}[:.]\d{2}\s*[AP]M/i, clock.replace(':', '.')) : label)
-
 // pilihan cepat di layar lokasi, dengan pusat perkiraannya
 export const areas = { Senayan: [-6.2241, 106.8044], Menteng: [-6.1964, 106.8324], Kemang: [-6.2607, 106.8143], 'Blok M': [-6.2444, 106.7991], 'Kelapa Gading': [-6.1607, 106.9056], Grogol: [-6.1623, 106.7896] }
 export const NEAR_KM = 15 // acara dalam jarak ini dianggap di sekitar lokasi yang dipilih
@@ -55,11 +52,12 @@ export const getKm = (event, [lat, lng]) => {
 // acara tanpa koordinat tidak menampilkan jarak
 export const distanceLabel = (event, origin) => (event.lat && origin ? ` · ${getKm(event, origin).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km` : '')
 
+// Label waktu dihitung dari tanggal acara
 export function getTimeLabel(event) {
-  if (!event.date) return localTime(event.time.replace(/^(Today|Tomorrow|Sat)/, (word) => t(word)), getClock(event))
   const [hour, minute] = getClock(event).split(':').map(Number)
   const clock = new Date(2000, 0, 1, hour, minute).toLocaleTimeString(locale(), { hour: locale().startsWith('id') ? '2-digit' : 'numeric', minute: '2-digit' })
-  const date = new Date(`${event.date}T00:00`)
+  // acara contoh tidak punya tanggal, jadi dihitung dari labelnya
+  const date = event.date ? new Date(`${event.date}T00:00`) : getStart(event)
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)
   if (date.toDateString() === new Date().toDateString()) return `${t('Today')}, ${clock}`

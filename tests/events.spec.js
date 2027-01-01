@@ -87,3 +87,10 @@ test('peta menampilkan pin dan bahasa bisa diganti', async ({ page }) => {
   await page.locator('.topbar .lang-toggle').click()
   await expect(page.locator('.going-button').first()).toHaveText('Join in!')
 })
+
+test('jadwal acara contoh mengikuti hari, bukan nama harinya saja', async ({ page }) => {
+  await open(page, { at: '2027-01-01T10:00:00+07:00' }) // Jumat
+  await expect(card(page, 'Clay').locator('.event-time')).toHaveText('Besok, 11.00')
+  await open(page, { at: '2027-01-02T09:00:00+07:00', name: '' })
+  await expect(card(page, 'Clay').locator('.event-time')).toHaveText('Hari ini, 11.00')
+})

@@ -7,7 +7,7 @@ import { useLiveChat } from './useLiveChat.js'
 
 // Obrolan acara yang terbit di server: semua peserta melihat pesan yang sama
 function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onClose, onOpenDetail }) {
-  const { messages, pending, status, loaded, send, resend } = useLiveChat({ eventId: event.id, token: session.token, userId: session.user.id, call, onUnsent })
+  const { messages, pending, status, loaded, unreachable, send, resend } = useLiveChat({ eventId: event.id, token: session.token, userId: session.user.id, call, onUnsent })
   const scroller = useRef(null)
   const atBottom = useRef(true)
   const [unseen, setUnseen] = useState(false) // ada pesan baru di bawah, sementara pengguna membaca pesan lama
@@ -37,7 +37,7 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onClo
       <section className="chat-plan"><div className="plan-item"><span className="plan-time">{getTimeLabel(event)}</span><span>{t('Meet at')} {event.location}</span></div></section>
       <div className="chat-messages" ref={scroller} onScroll={onScroll}>
         {status === 'closed' ? <p className="chat-empty">{t('This chat is closed. The event was deleted, or you are no longer a participant.')}</p>
-          : !messages.length && !pending.length && <p className="chat-empty">{t(loaded ? 'No messages yet. Say hi!' : 'Loading messages…')}</p>}
+          : !messages.length && !pending.length && <p className="chat-empty">{t(loaded ? 'No messages yet. Say hi!' : unreachable ? 'Messages can’t be loaded right now. They will appear once you’re connected.' : 'Loading messages…')}</p>}
         {messages.map((message) => {
           const mine = message.author.id === session.user.id
           return (
@@ -52,7 +52,7 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onClo
           <div className="chat-message mine" key={item.key}>
             <span className="chat-author">{t('You')}</span>
             <div className="chat-bubble"><span>{item.body}</span></div>
-            {item.failed
+            {item.failed && status === 'closed' ? <span className="chat-time with-receipt">{t('Not sent')}</span> : item.failed
               ? <button className="chat-failed" type="button" onClick={() => resend(item.key)}><RotateCw /> {t('Not sent. Tap to try again')}</button>
               : <span className="chat-time with-receipt"><Clock aria-label={t('Sending')} /></span>}
           </div>
