@@ -9,7 +9,7 @@ import EventCard from './EventCard.jsx'
 import EventDetail from './EventDetail.jsx'
 import EventForm from './EventForm.jsx'
 import EventReminder from './EventReminder.jsx'
-import { categories, categoryImage, getKm, getStart, getTimeLabel, isPast, isStarter, loadEvents, NEAR_KM } from './events.js'
+import { categories, categoryImage, getKm, getStart, getTimeLabel, isHost, isPast, isStarter, loadEvents, NEAR_KM } from './events.js'
 import { setLanguage, t } from './i18n.js'
 import LanguageToggle from './LanguageToggle.jsx'
 import { getMessages } from './messages.js'
@@ -21,6 +21,7 @@ import ProfilePanel from './ProfilePanel.jsx'
 import { findReminders, reminderKey } from './reminder.js'
 import { eventUrl, takeSharedEvent } from './share.js'
 import { defaultProfile, readChats, readDismissed, readIds, readLanguage, readLastChat, readProfile, readVotes, store, readPlace } from './storage.js'
+import { serverMessage } from './api.js'
 import { useServer } from './useServer.js'
 import Welcome from './Welcome.jsx'
 import '../styles.css'
@@ -196,15 +197,16 @@ function App() {
     setLocalEvents((current) => (current.some((item) => item.id === event.id) ? current : [event, ...current]))
   }
   const serverProblem = (error) => showToast(error.status === 0 ? t('Ramein’s server can’t be reached. Check your connection.')
-    : error.status === 404 ? t('This event is no longer available.') : error.message || t('Something went wrong. Try again.'))
+    : error.status === 404 ? t('This event is no longer available.') : serverMessage(error, lang) || t('Something went wrong. Try again.'))
   // satu permintaan ke server dalam satu waktu, supaya ketukan ganda tidak terkirim dua kali
-  const withServer = async (work) => {
+  const withServer = async (work, id) => {
     if (working.current) return false
     working.current = true
     try {
       await work()
       return true
     } catch (error) {
+      if (error.status === 404 && id) forget(id)
       if (error.status !== 401) serverProblem(error)
       return false
     } finally {
@@ -256,12 +258,29 @@ function App() {
     })
   }
 
+  // acara yang sudah dihapus pembuatnya ikut hilang dari HP ini
+  const forget = (id) => {
+    server.drop(id)
+    setLinkEvent((current) => (current?.id === id ? null : current))
+    setDetailEventId(null)
+    setChatEventId(null)
+  }
+  const openedRemote = detailEventId < 0 ? detailEventId : chatEventId < 0 ? chatEventId : null
+  const checkEvent = server.check
+  useEffect(() => {
+    if (openedRemote === null) return
+    checkEvent(openedRemote).then((exists) => {
+      if (exists) return
+      setLinkEvent((current) => (current?.id === openedRemote ? null : current))
+      showToast(t('This event is no longer available.'))
+    })
+  }, [openedRemote, checkEvent])
   const joinRemote = (event) => withServer(async () => {
     const updated = await server.join(event.id)
     track('event_joined', { category: event.category, remote: true })
     setDetailEventId(event.id)
     showToast(t('You’re in! {name} can see that you joined.', { name: updated.from || t('The host') }))
-  })
+  }, event.id)
   const toggleGoing = (event) => {
     const isGoing = goingIds.has(event.id)
     if (event.remote && !isGoing && !server.session) {
@@ -281,7 +300,7 @@ function App() {
 
     if (event.remote) {
       if (!isGoing) joinRemote(event)
-      else withServer(async () => { await server.leave(event.id); setDetailEventId(null); showToast(t('You left this event')) })
+      else withServer(async () => { await server.leave(event.id); setDetailEventId(null); showToast(t('You left this event')) }, event.id)
       return
     }
 
@@ -384,7 +403,9 @@ function App() {
     setProfile(next)
     setWelcome(false)
   }
-  const saveProfile = (next) => {
+  const saveProfile = async (next) => {
+    // nama di akun ikut berubah, karena itu yang dilihat orang lain
+    if (server.session && next.name !== server.session.user.name && !await withServer(() => server.rename(next.name))) return false
     const saved = store('local-loop-profile', next)
     if (saved) setProfile(next)
     showToast(t(saved ? 'Profile updated' : 'Storage is full. The photo could not be saved.'))
@@ -403,7 +424,7 @@ function App() {
   const deleteEvent = (target) => {
     if (!window.confirm(t('Delete {title}? This cannot be undone.', { title: target.title }))) return
     if (target.remote) {
-      withServer(async () => { await server.remove(target.id); setDetailEventId(null); showToast(t('Event deleted')) })
+      withServer(async () => { await server.remove(target.id); setDetailEventId(null); showToast(t('Event deleted')) }, target.id)
       return
     }
     const without = (ids) => new Set([...ids].filter((id) => id !== target.id))
@@ -444,6 +465,7 @@ function App() {
   }
   // true kalau tersimpan; kalau tidak, formulirnya tetap terbuka
   const saveEvent = async (values) => {
+    if (editingId !== null && !editingEvent) { closeSheet(); showToast(t('This event is no longer available.')); return false }
     if (online) {
       return withServer(async () => {
         if (editingEvent) {
@@ -473,10 +495,11 @@ function App() {
   }
 
   const finishSignIn = async (mode, data) => {
-    const { linked } = await server.signIn(mode, data)
+    const { linked, user } = await server.signIn(mode, data)
     track('signed_in', { mode })
     const { then } = signIn
     setSignIn(null)
+    if (user.name !== profile.name) setProfile((current) => { const next = { ...current, name: user.name }; store('local-loop-profile', next); return next })
     showToast(t(linked ? 'Your account now uses Google. The old password no longer works.' : 'You’re signed in'))
     then?.()
   }
@@ -582,14 +605,14 @@ function App() {
       {profileOpen && (
         <>
           <button className="profile-backdrop" type="button" aria-label={t('Close profile')} onClick={() => setProfileOpen(false)} />
-          <ProfilePanel account={server.session?.user} onSignIn={() => setSignIn({})} onSignOut={signOut} profile={profile} history={history} joinedCount={goingIds.size} savedCount={savedIds.size} eventCount={events.length}
+          <ProfilePanel account={server.session?.user} onSignIn={() => setSignIn({})} onSignOut={signOut} profile={profile} history={history} joinedCount={goingIds.size} savedCount={events.filter((event) => savedIds.has(event.id)).length} eventCount={events.filter((event) => (event.remote ? event.mine : isHost(event))).length}
             onSave={saveProfile} onOpenEvent={(id) => { setProfileOpen(false); setDetailEventId(id) }} onClose={() => setProfileOpen(false)} />
         </>
       )}
 
       {detailEvent && (
         <EventDetail event={detailEvent} known={Boolean(knownDetail)} count={countAttendees(detailEvent)} going={goingIds.has(detailEvent.id)}
-          place={place} profile={profile} onClose={() => setDetailEventId(null)}
+          place={place} profile={profile} call={server.session ? server.call : null} onClose={() => setDetailEventId(null)}
           onChat={() => (goingIds.has(detailEvent.id) ? openChat(detailEvent.id) : showToast(t('Join this event to open the group chat')))}
           onJoin={() => toggleGoing(detailEvent)} onSave={() => { if (!detailEvent.remote) keepLinkEvent(detailEvent); toggleSaved(detailEvent.id) }}
           onEdit={() => openEdit(detailEvent.id)} onDelete={() => deleteEvent(detailEvent)}

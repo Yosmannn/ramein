@@ -19,11 +19,14 @@ export function useServer({ onSignedOut }) {
   useEffect(() => { store('local-loop-remote', events) }, [events])
 
   const changeSession = useCallback((next) => {
+    const before = readSession()?.user.name
     store('local-loop-session', next)
     current.current = next?.token
     setSession(next)
     // milik siapa dan siapa yang ikut hanya berlaku untuk akun tadi
-    if (!next) setEvents((list) => list.filter((event) => !event.ended).map((event) => ({ ...event, mine: false, joinedByMe: false })))
+    if (!next) setEvents((list) => list.filter((event) => !event.ended).map((event) => ({
+      ...event, mine: false, joinedByMe: false, attendees: event.attendees + (event.joinedByMe ? 1 : 0), from: event.from || before,
+    })))
   }, [])
 
   const call = useCallback(async (method, path, body) => {
@@ -75,6 +78,21 @@ export function useServer({ onSignedOut }) {
     return event
   }
   const path = (id) => `/events/${-id}`
+  const drop = useCallback((id) => {
+    changes.current += 1
+    setEvents((list) => list.filter((event) => event.id !== id))
+  }, [])
+  // Jumlah peserta terbaru saat sebuah acara dibuka. false kalau acaranya sudah dihapus.
+  const check = useCallback(async (id) => {
+    const before = changes.current
+    try {
+      const fresh = fromServer(await call('GET', `/events/${-id}`))
+      if (before === changes.current) setEvents((list) => list.map((event) => (event.id === id ? fresh : event)))
+    } catch (error) {
+      if (error.status === 404) { drop(id); return false }
+    }
+    return true
+  }, [call, drop])
 
   return {
     session,
@@ -84,7 +102,7 @@ export function useServer({ onSignedOut }) {
     signIn: async (mode, body) => {
       const { token: fresh, user, linked } = await request('POST', `/auth/${mode}`, { body })
       changeSession({ token: fresh, user })
-      return { linked }
+      return { linked, user }
     },
     signOut: async (everywhere) => {
       // token di HP ini tetap dilupakan walau servernya tidak terjangkau
@@ -93,6 +111,9 @@ export function useServer({ onSignedOut }) {
       changeSession(null)
       return true
     },
+    check,
+    drop,
+    rename: async (name) => changeSession({ token: current.current, user: await call('PUT', '/auth/me', { name }) }),
     find: async (id) => put(await call('GET', path(id))),
     create: async (values) => put(await call('POST', '/events', toServer(values))),
     update: async (id, values) => put(await call('PUT', path(id), toServer(values))),
@@ -100,8 +121,7 @@ export function useServer({ onSignedOut }) {
     leave: async (id) => put(await call('DELETE', `${path(id)}/join`)),
     remove: async (id) => {
       await call('DELETE', path(id))
-      changes.current += 1
-      setEvents((list) => list.filter((event) => event.id !== id))
+      drop(id)
     },
   }
 }

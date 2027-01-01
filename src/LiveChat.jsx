@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { ArrowLeft, Check, Clock, Info, RotateCw, Send } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowLeft, Check, Clock, Info, RotateCw, Send } from 'lucide-react'
 import { getTimeLabel } from './events.js'
 import { t } from './i18n.js'
 import { formatSentAt } from './messages.js'
@@ -10,14 +10,17 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onClo
   const { messages, pending, status, loaded, send, resend } = useLiveChat({ eventId: event.id, token: session.token, userId: session.user.id, call, onUnsent })
   const scroller = useRef(null)
   const atBottom = useRef(true)
+  const [unseen, setUnseen] = useState(false) // ada pesan baru di bawah, sementara pengguna membaca pesan lama
   const last = messages.at(-1)?.id
   useEffect(() => {
     // yang sedang membaca pesan lama tidak ditarik ke bawah
     if (atBottom.current) scroller.current.scrollTop = scroller.current.scrollHeight
+    else setUnseen(true)
   }, [last, pending.length])
   const onScroll = () => {
     const box = scroller.current
     atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80
+    if (atBottom.current) setUnseen(false)
   }
   const submit = (submitted) => {
     submitted.preventDefault()
@@ -33,7 +36,7 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onClo
       <header className="chat-header"><button className="chat-back" type="button" onClick={onClose} aria-label={t('Close chat')}><ArrowLeft /></button><div className="chat-event-info"><span className={`chat-live-dot ${status === 'live' ? '' : 'waiting'}`} /><div><strong>{event.title}</strong><span role="status">{status === 'live' ? t('{n} people joined', { n: count }) : t(status === 'closed' ? 'Chat closed' : 'Connecting…')}</span></div></div><button className="chat-more" type="button" aria-label={t('Event details')} title={t('Event details')} onClick={onOpenDetail}><Info /></button></header>
       <section className="chat-plan"><div className="plan-item"><span className="plan-time">{getTimeLabel(event)}</span><span>{t('Meet at')} {event.location}</span></div></section>
       <div className="chat-messages" ref={scroller} onScroll={onScroll}>
-        {status === 'closed' ? <p className="chat-empty">{t('Only people who joined this event can open its chat.')}</p>
+        {status === 'closed' ? <p className="chat-empty">{t('This chat is closed. The event was deleted, or you are no longer a participant.')}</p>
           : !messages.length && !pending.length && <p className="chat-empty">{t(loaded ? 'No messages yet. Say hi!' : 'Loading messages…')}</p>}
         {messages.map((message) => {
           const mine = message.author.id === session.user.id
@@ -55,6 +58,7 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onClo
           </div>
         ))}
       </div>
+      {unseen && <button className="chat-unseen" type="button" onClick={() => { scroller.current.scrollTop = scroller.current.scrollHeight }}><ArrowDown /> {t('New messages')}</button>}
       <form className="chat-composer" onSubmit={submit}><input value={draft} onChange={(change) => onDraft(change.target.value)} type="text" maxLength={1000} disabled={status === 'closed'} placeholder={t('Message the group')} aria-label={t('Chat message')} /><button type="submit" className="chat-send" aria-label={t('Send message')}><Send /></button></form>
     </aside>
   )

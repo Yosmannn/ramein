@@ -137,6 +137,12 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
 
   app.get('/auth/me', requireUser, (request, response) => response.json(request.user))
 
+  app.put('/auth/me', requireUser, async (request, response) => {
+    const name = check.text(request.body?.name, 'Nama', 40)
+    await db.query('UPDATE users SET name = $1 WHERE id = $2', [name, request.user.id])
+    response.json({ ...request.user, name })
+  })
+
   // Acara dianggap selesai 2 jam setelah mulai, sama seperti di aplikasi
   // Yang sudah selesai hanya dikirim ke pesertanya, untuk riwayat
   app.get('/events', readUser, async (request, response) => {
@@ -154,6 +160,12 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
 
   app.post('/events', requireUser, async (request, response) => {
     const body = request.body ?? {}
+    const values = [request.user.id, ...readEvent(body), check.futureTime(body.starts_at)]
+    // Jawaban yang hilang di jalan membuat orang menekan Terbitkan lagi. Acara yang persis sama tidak dibuat dua kali.
+    const { rows: [same] } = await db.query(
+      'SELECT id FROM events WHERE creator_id = $1 AND title = $2 AND location = $3 AND starts_at = $4', [values[0], values[1], values[4], values[8]],
+    )
+    if (same) return response.json(await findEvent(same.id, request.user))
     // Satu perintah untuk dua tabel: acara dibuat dan pembuatnya langsung ikut, atau dua-duanya batal.
     // Pembuatnya diambil dari token, bukan dari isian, supaya tidak bisa mengaku sebagai orang lain.
     const { rows } = await db.query(
@@ -164,7 +176,7 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
          INSERT INTO participants (user_id, event_id) SELECT creator_id, id FROM new_event
        )
        SELECT id FROM new_event`,
-      [request.user.id, ...readEvent(body), check.futureTime(body.starts_at)],
+      values,
     )
     response.status(201).json(await findEvent(rows[0].id, request.user))
   })

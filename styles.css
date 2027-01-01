@@ -726,3 +726,10 @@ button.location-button { max-width: 100%; text-align: left; cursor: pointer; }
 .place-quick button[aria-pressed=true] { background: var(--ink); color: #fff; }
 .place-sheet .location-list button { min-height: 44px; font-size: 14px; color: var(--ink); }
 .empty-all { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 8px; background: none; color: var(--ink); font: inherit; font-weight: 700; }
+
+.detail-meta svg { flex: none; }
+.detail-people { margin: 8px 0 0; color: #5f6359; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.plan-item .plan-time { flex: none; }
+.plan-item > span { min-width: 0; overflow-wrap: anywhere; }
+.chat-unseen { position: absolute; z-index: 2; bottom: 76px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 13px; font-weight: 700; box-shadow: 0 4px 12px rgba(32, 35, 31, .25); }
+.chat-unseen svg { width: 15px; }

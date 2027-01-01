@@ -10,7 +10,7 @@ const byId = (a, b) => a.id - b.id
 export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
   const [messages, setMessages] = useState([])
   const [pending, setPending] = useState([]) // belum dijawab server: { key, body, since, failed }
-  const [status, setStatus] = useState('connecting') // connecting, live, closed (tidak boleh membuka obrolan ini)
+  const [status, setStatus] = useState('connecting') // connecting, live, closed (bukan peserta, atau acaranya dihapus)
   const [loaded, setLoaded] = useState(false)
   const known = useRef(new Map())
   const waiting = useRef([])
@@ -119,7 +119,8 @@ export function useLiveChat({ eventId, token, userId, call, onUnsent }) {
         const message = await call('POST', path, { body: item.body })
         changeWaiting(waiting.current.filter((other) => other.key !== item.key))
         receive([message])
-      } catch {
+      } catch (error) {
+        if (open.current && (error.status === 403 || error.status === 404)) setStatus('closed')
         if (open.current) changeWaiting(waiting.current.map((other) => (other.key === item.key ? { ...other, failed: true } : other)))
         else if (isWaiting(item.key)) unsent.current(item.body)
       }

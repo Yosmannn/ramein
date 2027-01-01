@@ -9,7 +9,7 @@ import { defaultProfile } from './storage.js'
 // onSave mengembalikan false kalau profil gagal disimpan, supaya isian tidak hilang
 function ProfilePanel({ account, onSignIn, onSignOut, profile, history, joinedCount, savedCount, eventCount, onSave, onOpenEvent, onClose }) {
   const [editing, setEditing] = useState(false)
-  const submit = (submitted) => {
+  const submit = async (submitted) => {
     submitted.preventDefault()
     const data = new FormData(submitted.currentTarget)
     const next = {
@@ -17,7 +17,7 @@ function ProfilePanel({ account, onSignIn, onSignOut, profile, history, joinedCo
       username: data.get('username').trim().replace(/^@+/, '') || defaultProfile.username,
       photo: data.get('photo') || defaultProfile.photo,
     }
-    if (onSave(next)) setEditing(false)
+    if (await onSave(next)) setEditing(false)
   }
 
   return (
@@ -32,7 +32,7 @@ function ProfilePanel({ account, onSignIn, onSignOut, profile, history, joinedCo
           <button type="submit">{t('Save profile')}</button>
         </form>
       )}
-      <div className="profile-stats"><div><strong>{joinedCount}</strong><span>{t('Joined')}</span></div><div><strong>{savedCount}</strong><span>{t('Saved')}</span></div><div><strong>{eventCount}</strong><span>{t('Local events')}</span></div></div>
+      <div className="profile-stats"><div><strong>{joinedCount}</strong><span>{t('Joined')}</span></div><div><strong>{savedCount}</strong><span>{t('Saved')}</span></div><div><strong>{eventCount}</strong><span>{t('Your events')}</span></div></div>
       <section className="account-box">
         {account ? (
           <>
