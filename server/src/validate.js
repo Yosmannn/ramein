@@ -14,7 +14,7 @@ export function text(value, label, max) {
 
 export const optionalText = (value, label, max) => (value === undefined || value === null || value === '' ? '' : text(value, label, max))
 
-const CATEGORIES = ['Outdoors', 'Fitness', 'Arts', 'Food', 'Social']
+const CATEGORIES = ['Outdoors', 'Fitness', 'Arts', 'Food', 'Social', 'Games']
 export function category(value) {
   if (!CATEGORIES.includes(value)) fail('Kategori tidak dikenal.')
   return value

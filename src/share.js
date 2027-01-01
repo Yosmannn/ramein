@@ -29,11 +29,11 @@ const isText = (value, max) => typeof value === 'string' && value.trim() !== '' 
 const inRange = (value, min, max) => typeof value === 'number' && value >= min && value <= max
 
 export function parseEvent(text) {
-  if (/^[1-4]$/.test(text)) return { id: Number(text) }
+  if (/^[1-5]$/.test(text)) return { id: Number(text) }
   if (/^s[1-9]\d{0,8}$/.test(text)) return { id: -Number(text.slice(1)), remote: true }
   try {
     const [id, title, category, date, clock, location, lat, lng, capacity, description, from, rev] = decode(text)
-    const valid = Number.isSafeInteger(id) && id > 4 && isText(title, 80) && Number.isInteger(category) && categories[category]
+    const valid = Number.isSafeInteger(id) && id > 0 && !isStarter(id) && isText(title, 80) && Number.isInteger(category) && categories[category]
       && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && /^([01]\d|2[0-3]):[0-5]\d$/.test(clock)
       && isText(location, 150) && inRange(lat, -90, 90) && inRange(lng, -180, 180)
       && (capacity === 0 || (Number.isInteger(capacity) && inRange(capacity, 2, 100)))

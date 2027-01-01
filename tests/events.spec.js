@@ -82,7 +82,7 @@ test('acara yang sudah selesai hilang dari daftar dan masuk riwayat', async ({ p
 test('peta menampilkan pin dan bahasa bisa diganti', async ({ page }) => {
   await open(page)
   await page.locator('.map-toggle').click()
-  await expect(page.locator('.event-pin')).toHaveCount(4)
+  await expect(page.locator('.event-pin')).toHaveCount(5)
   await page.locator('.map-toggle').click()
   await page.locator('.topbar .lang-toggle').click()
   await expect(page.locator('.going-button').first()).toHaveText('Join in!')
@@ -93,4 +93,13 @@ test('jadwal acara contoh mengikuti hari, bukan nama harinya saja', async ({ pag
   await expect(card(page, 'Clay').locator('.event-time')).toHaveText('Besok, 11.00')
   await open(page, { at: '2027-01-02T09:00:00+07:00', name: '' })
   await expect(card(page, 'Clay').locator('.event-time')).toHaveText('Hari ini, 11.00')
+})
+
+test('kategori Game bisa dipilih, disaring, dan punya foto sendiri', async ({ page }) => {
+  await open(page)
+  await createEvent(page, { title: 'Board game malam Minggu', category: 'Games' })
+  await page.locator('.filter-chip', { hasText: 'Game' }).click()
+  await expect(page.locator('.event-card')).toHaveCount(2)
+  await expect(card(page, 'Board game').locator('.category-tag')).toHaveText('Game')
+  await expect(card(page, 'Mabar')).toContainText('Contoh')
 })

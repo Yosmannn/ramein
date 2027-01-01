@@ -9,7 +9,7 @@ test('data tersimpan yang rusak tidak membuat aplikasi macet', async ({ page }) 
     for (const key of ['saved', 'chats', 'votes', 'reminders', 'last-chat']) localStorage[`local-loop-${key}`] = '5'
   })
   await page.reload()
-  await expect(page.locator('.event-card')).toHaveCount(5)
+  await expect(page.locator('.event-card')).toHaveCount(6)
   await expect(card(page, 'Acara Utuh')).toBeVisible()
 })
 
@@ -33,7 +33,7 @@ test('tombol Kembali menutup panel, bukan keluar dari aplikasi', async ({ page }
   await expect(detail(page)).toBeVisible()
   await page.evaluate(() => history.back())
   await expect(detail(page)).toHaveCount(0)
-  await expect(page.locator('.event-card')).toHaveCount(4)
+  await expect(page.locator('.event-card')).toHaveCount(5)
 })
 
 test('tarikan ke bawah tidak memuat ulang saat ada yang terbuka', async ({ page }) => {
@@ -57,6 +57,6 @@ test('pengingat muncul sebelum acara dan bisa ditutup', async ({ page }) => {
   await expect(reminder).toContainText('Acaramu mulai 2 jam lagi')
   await reminder.getByRole('button', { name: 'Tutup pengingat' }).click()
   await page.reload()
-  await expect(page.locator('.event-card')).toHaveCount(5)
+  await expect(page.locator('.event-card')).toHaveCount(6)
   await expect(reminder).toHaveCount(0)
 })

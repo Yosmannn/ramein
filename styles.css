@@ -557,6 +557,8 @@ h1, h2 { color: var(--ink); }
 .category-tag[data-category="Food"]::before { content: "🍜"; }
 .category-tag[data-category="Social"] { background: #1d5fa8; }
 .category-tag[data-category="Social"]::before { content: "🎉"; }
+.category-tag[data-category="Games"] { background: #0f766e; }
+.category-tag[data-category="Games"]::before { content: "🎮"; }
 .event-card:hover .category-tag { rotate: 0deg; scale: 1.06; }
 @media (max-width: 600px) { .category-tag { padding: 3px 8px 3px 3px; gap: 4px; } .category-tag::before { width: 18px; height: 18px; font-size: 11px; } }
 

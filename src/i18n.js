@@ -4,7 +4,7 @@ const id = {
   'Your collection': 'Koleksimu', 'Events near you? Ramein!': 'Ada acara di dekatmu? Ramein!', 'Saved events': 'Acara tersimpan', 'Create event': 'Buat acara',
   'Search events or places': 'Cari acara atau tempat',
   'All': 'Semua', 'Today': 'Hari ini', 'Tomorrow': 'Besok', 'Sat': 'Sab',
-  'Outdoors': 'Luar ruang', 'Fitness': 'Kebugaran', 'Arts': 'Seni', 'Food': 'Kuliner', 'Social': 'Sosial',
+  'Outdoors': 'Luar ruang', 'Fitness': 'Kebugaran', 'Arts': 'Seni', 'Food': 'Kuliner', 'Social': 'Sosial', 'Games': 'Game',
   'Join in!': 'Ikut ramein!', 'Leave': 'Keluar', 'Leave event': 'Keluar acara', 'Chat': 'Obrolan', 'Share': 'Bagikan', 'Report': 'Laporkan', 'Report submitted': 'Laporan terkirim',
   'Edit': 'Ubah', 'Delete': 'Hapus', 'Almost full': 'Hampir penuh', 'Full': 'Penuh', 'Happening now': 'Sedang berlangsung',
   'In {n} min': '{n} menit lagi', 'In {n} h': '{n} jam lagi', 'In {n} days': '{n} hari lagi',
