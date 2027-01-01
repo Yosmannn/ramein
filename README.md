@@ -75,7 +75,7 @@ Folder `server/` berisi API Node.js + PostgreSQL. Aplikasi belum memakainya.
 | WebSocket `/live` | Mengantar pesan baru langsung ke semua peserta yang sedang tersambung |
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | Daftar, masuk, keluar |
 | `GET /auth/me` | Siapa yang sedang masuk |
-| `GET /health` | Memeriksa server dan database |
+| `GET /health`, `/health/database` | Memeriksa server, dan database |
 
 ```bash
 cd server
@@ -84,6 +84,8 @@ cp .env.example .env   # lalu isi DATABASE_URL
 npm run dev
 npm test               # memakai database sementara, bukan Neon
 ```
+
+`render.yaml` memasang server ini di [Render](https://render.com). Percobaan login dibatasi 10 kali per email dalam 15 menit.
 
 Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, lalu `004_chat.sql`. `002_contoh.sql` hanya untuk latihan.
 

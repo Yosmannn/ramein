@@ -33,5 +33,5 @@ export async function startServer(db = new PGlite(), options) {
     if (token !== undefined) socket.send(typeof token === 'string' ? JSON.stringify({ token }) : token.raw)
     return { socket, inbox, next: () => (inbox.length ? Promise.resolve(inbox.shift()) : new Promise((resolve) => waiting.push(resolve))) }
   }
-  return { db, call, connect, stop: async () => { await server.stop(); await db.close() } }
+  return { db, url: `http://localhost:${port}`, call, connect, stop: async () => { await server.stop(); await db.close() } }
 }

@@ -1,5 +1,6 @@
 import express from 'express'
 import { hashPassword, unknownUserHash, verifyPassword } from './auth.js'
+import { createLimiter } from './limits.js'
 import { findSession, startSession } from './sessions.js'
 import * as check from './validate.js'
 
@@ -16,8 +17,28 @@ const selectEvents = `
 const messageColumns = `messages.id, messages.event_id, messages.body, messages.sent_at,
   json_build_object('id', users.id, 'name', users.name) AS author`
 
-export function createApp(db, live) {
+// origins: alamat aplikasi yang boleh memakai server ini dari browser
+export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
   const app = express()
+  app.disable('x-powered-by')
+  app.set('trust proxy', proxies) // berapa perantara di depan server, supaya alamat pengunjung terbaca benar
+  const loginsPerEmail = createLimiter({ max: 10, minutes: 15 })
+  const loginsPerAddress = createLimiter({ max: 50, minutes: 15 })
+  const registersPerAddress = createLimiter({ max: 30, minutes: 60 })
+  const tooMany = (response) => response.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.' })
+
+  app.use((request, response, next) => {
+    const origin = request.get('Origin')
+    response.vary('Origin')
+    if (origins.includes(origin)) {
+      response.set('Access-Control-Allow-Origin', origin)
+      if (request.method === 'OPTIONS') {
+        response.set({ 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' })
+        return response.status(204).end()
+      }
+    }
+    next()
+  })
   app.use(express.json({ limit: '20kb' }))
 
   // Penjaga pintu: alamat yang memakainya hanya bisa dibuka setelah masuk
@@ -36,7 +57,9 @@ export function createApp(db, live) {
     return rows[0]
   }
 
-  app.get('/health', async (request, response) => {
+  // Sengaja tidak menyentuh database: tempat server dipasang mengeceknya terus, dan Neon jadi tidak pernah tidur
+  app.get('/health', (request, response) => response.json({ status: 'ok' }))
+  app.get('/health/database', async (request, response) => {
     await db.query('SELECT 1')
     response.json({ status: 'ok' })
   })
@@ -45,7 +68,9 @@ export function createApp(db, live) {
     const body = request.body ?? {}
     const name = check.text(body.name, 'Nama', 40)
     const email = check.email(body.email)
-    const passwordHash = await hashPassword(check.newPassword(body.password))
+    const password = check.newPassword(body.password)
+    if (!registersPerAddress.take(request.ip)) return tooMany(response)
+    const passwordHash = await hashPassword(password)
     // ON CONFLICT: kalau emailnya sudah ada, tidak ada baris yang dibuat
     const { rows } = await db.query(
       'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id, name',
@@ -60,10 +85,14 @@ export function createApp(db, live) {
     if (typeof email !== 'string' || typeof password !== 'string' || password.length > 200 || email.includes('\0')) {
       throw new check.InputError('Isi email dan password.')
     }
-    const { rows: [user] } = await db.query('SELECT id, name, password_hash FROM users WHERE email = $1', [email.trim().toLowerCase()])
+    const account = email.trim().toLowerCase().slice(0, 254)
+    if (!loginsPerAddress.take(request.ip) || !loginsPerEmail.take(account)) return tooMany(response)
+    const { rows: [user] } = await db.query('SELECT id, name, password_hash FROM users WHERE email = $1', [account])
     const correct = await verifyPassword(password, user?.password_hash ?? unknownUserHash)
     // pesannya sengaja sama, supaya orang lain tidak tahu email mana yang terdaftar
     if (!user || !correct) return response.status(401).json({ error: 'Email atau password salah.' })
+    loginsPerEmail.clear(account)
+    loginsPerAddress.giveBack(request.ip)
     response.json(await startSession(db, user))
   })
 
