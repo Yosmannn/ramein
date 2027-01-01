@@ -36,6 +36,20 @@ test('tombol Kembali menutup panel, bukan keluar dari aplikasi', async ({ page }
   await expect(page.locator('.event-card')).toHaveCount(4)
 })
 
+test('tarikan ke bawah tidak memuat ulang saat ada yang terbuka', async ({ page }) => {
+  await open(page)
+  const pull = () => page.evaluate(() => [document.documentElement, document.body].map((element) => getComputedStyle(element).overscrollBehaviorY))
+  expect(await pull()).toEqual(['auto', 'auto'])
+  await openDetail(page, 'yoga')
+  expect(await pull()).toEqual(['none', 'none'])
+  await page.locator('.bottom-tab', { hasText: 'Profil' }).click()
+  expect(await pull()).toEqual(['none', 'none'])
+  await page.locator('.bottom-tab', { hasText: 'Jelajah' }).click()
+  expect(await pull()).toEqual(['auto', 'auto'])
+  await page.locator('.bottom-create').click()
+  expect(await pull()).toEqual(['none', 'none'])
+})
+
 test('pengingat muncul sebelum acara dan bisa ditutup', async ({ page }) => {
   await open(page)
   await createEvent(page, { date: '2026-12-31', time: '12:00' })
