@@ -96,8 +96,7 @@ export function createApp(db) {
   })
 
   app.get('/events/:id', async (request, response) => {
-    if (!/^\d{1,9}$/.test(request.params.id)) return response.status(400).json({ error: 'Nomor acara tidak valid.' })
-    const event = await findEvent(request.params.id)
+    const event = await findEvent(check.eventId(request.params.id))
     if (!event) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
     response.json(event)
   })
@@ -118,6 +117,54 @@ export function createApp(db) {
         check.futureTime(body.starts_at), check.capacity(body.capacity)],
     )
     response.status(201).json(await findEvent(rows[0].id))
+  })
+
+  app.get('/events/:id/participants', requireUser, async (request, response) => {
+    const id = check.eventId(request.params.id)
+    if (!await findEvent(id)) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
+    const { rows } = await db.query(
+      `SELECT users.id, users.name FROM participants
+       JOIN users ON users.id = participants.user_id
+       WHERE participants.event_id = $1
+       ORDER BY participants.joined_at, users.id`,
+      [id],
+    )
+    response.json(rows)
+  })
+
+  app.post('/events/:id/join', requireUser, async (request, response) => {
+    const id = check.eventId(request.params.id)
+    const problem = await db.transaction(async (tx) => {
+      // FOR UPDATE mengunci baris acara ini. Orang lain yang ikut acara sama menunggu sampai kita selesai,
+      // jadi dua orang tidak bisa sama-sama melihat "sisa 1" lalu sama-sama masuk.
+      const { rows: [event] } = await tx.query(
+        `SELECT capacity, starts_at <= now() - INTERVAL '2 hours' AS ended FROM events WHERE id = $1 FOR UPDATE`,
+        [id],
+      )
+      if (!event) return [404, 'Acara tidak ditemukan.']
+      if (event.ended) return [409, 'Acara ini sudah selesai.']
+      // dihitung setelah mengunci, supaya angkanya pasti yang terbaru
+      const { rows: [{ joined, already }] } = await tx.query(
+        `SELECT COUNT(*)::int AS joined, COALESCE(bool_or(user_id = $2), false) AS already
+         FROM participants WHERE event_id = $1`,
+        [id, request.user.id],
+      )
+      if (already) return null // tombol Ikut ditekan dua kali: tidak masalah
+      if (joined >= event.capacity) return [409, 'Acara ini sudah penuh.']
+      await tx.query('INSERT INTO participants (user_id, event_id) VALUES ($1, $2)', [request.user.id, id])
+      return null
+    })
+    if (problem) return response.status(problem[0]).json({ error: problem[1] })
+    response.json(await findEvent(id))
+  })
+
+  app.delete('/events/:id/join', requireUser, async (request, response) => {
+    const id = check.eventId(request.params.id)
+    const { rows: [event] } = await db.query('SELECT creator_id FROM events WHERE id = $1', [id])
+    if (!event) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
+    if (event.creator_id === request.user.id) return response.status(409).json({ error: 'Penyelenggara tidak bisa keluar dari acaranya sendiri.' })
+    await db.query('DELETE FROM participants WHERE user_id = $1 AND event_id = $2', [request.user.id, id])
+    response.json(await findEvent(id))
   })
 
   app.use((request, response) => response.status(404).json({ error: 'Alamat tidak ditemukan.' }))

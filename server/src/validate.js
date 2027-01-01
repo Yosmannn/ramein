@@ -38,3 +38,8 @@ export function capacity(value) {
   if (!Number.isInteger(value) || value < 2 || value > 100) fail('Kapasitas harus 2 sampai 100 orang.')
   return value
 }
+
+export function eventId(value) {
+  if (!/^\d{1,9}$/.test(value)) fail('Nomor acara tidak valid.')
+  return Number(value)
+}
