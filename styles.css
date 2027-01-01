@@ -702,3 +702,11 @@ h1, h2 { color: var(--ink); }
 /* Tarik ke bawah untuk memuat ulang hanya berlaku di daftar acara, bukan saat ada panel atau formulir terbuka */
 .chat-messages, .event-sheet, .event-detail-panel, .profile-panel, .welcome { overscroll-behavior-y: contain; }
 :is(html, body):has(.chat-panel, .event-sheet, .event-detail-panel, .profile-panel, .welcome) { overscroll-behavior-y: none; }
+
+/* Masuk dengan Google */
+.google-login { margin-top: 14px; }
+.google-button { min-height: 44px; display: grid; justify-items: center; }
+.google-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; color: #5f6359; font-size: 12px; }
+.google-or::before, .google-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.account-privacy { margin: 12px 0 0; text-align: center; font-size: 12px; }
+.account-privacy a { color: #45591f; }

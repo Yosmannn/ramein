@@ -1,10 +1,19 @@
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
+import { generateKeyPair, SignJWT } from 'jose'
 import { createServer } from '../src/server.js'
+
+// Google tiruan dengan kunci sendiri, supaya tes tidak butuh akun Google
+export async function createGoogle(clientId = 'ramein-tes') {
+  const { publicKey, privateKey } = await generateKeyPair('RS256')
+  const sign = (claims, { audience = clientId, issuer = 'https://accounts.google.com', expires = '1h' } = {}) => new SignJWT({ email_verified: true, ...claims })
+    .setProtectedHeader({ alg: 'RS256' }).setIssuer(issuer).setAudience(audience).setIssuedAt().setExpirationTime(expires).sign(privateKey)
+  return { clientId, keys: publicKey, sign }
+}
 
 // PostgreSQL sementara di memori: tes tidak pernah menyentuh database Neon
 export async function startServer(db = new PGlite(), options = {}) {
-  if (!options.shared) for (const file of ['001_tabel.sql', '003_sesi.sql', '004_chat.sql', '005_percobaan.sql', '006_rincian_acara.sql']) {
+  if (!options.shared) for (const file of ['001_tabel.sql', '003_sesi.sql', '004_chat.sql', '005_percobaan.sql', '006_rincian_acara.sql', '007_google.sql']) {
     await (db.exec ?? db.query).call(db, await readFile(new URL(`../db/${file}`, import.meta.url), 'utf8'))
   }
   const server = createServer(db, options)

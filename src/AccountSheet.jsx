@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import GoogleButton, { googleEnabled } from './GoogleButton.jsx'
 import { t } from './i18n.js'
 
-const explain = (error) => ({
+const explain = (error, mode) => ({
   0: t('Ramein’s server can’t be reached. Check your connection.'),
-  401: t('Wrong email or password.'),
-  409: t('This email already has an account. Sign in instead.'),
+  401: t(mode === 'google' ? 'Google sign-in failed. Try again.' : 'Wrong email or password.'),
+  409: t(mode === 'google' ? 'This email already has a password account. Sign in with that password.' : 'This email already has an account. Sign in instead.'),
   429: t('Too many attempts. Wait a few minutes, then try again.'),
 }[error.status] || error.message || t('Something went wrong. Try again.'))
 
 // reason: kenapa diminta masuk, misalnya "untuk ikut acara ini"
-function AccountSheet({ reason, name, onSubmit, onClose }) {
+function AccountSheet({ reason, name, lang, onSubmit, onClose }) {
   const [mode, setMode] = useState('register')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -23,18 +24,20 @@ function AccountSheet({ reason, name, onSubmit, onClose }) {
     return () => { document.body.style.overflow = ''; opener?.focus?.() }
   }, [])
 
-  const submit = async (submitted) => {
-    submitted.preventDefault()
+  const enter = async (way, data) => {
     if (busy) return
-    const data = Object.fromEntries(new FormData(submitted.currentTarget))
     setBusy(true)
     setProblem('')
     try {
-      await onSubmit(mode, data)
+      await onSubmit(way, data)
     } catch (error) {
-      setProblem(explain(error))
+      setProblem(explain(error, way))
       setBusy(false)
     }
+  }
+  const submit = (submitted) => {
+    submitted.preventDefault()
+    enter(mode, Object.fromEntries(new FormData(submitted.currentTarget)))
   }
   const change = (next) => { setMode(next); setProblem('') }
   const register = mode === 'register'
@@ -45,6 +48,7 @@ function AccountSheet({ reason, name, onSubmit, onClose }) {
         <div className="sheet-grip" />
         <div className="sheet-header"><h2 id="account-title">{t(register ? 'Create an account' : 'Sign in')}</h2><button type="button" onClick={onClose} aria-label={t('Close')}><X /></button></div>
         {reason && <p className="account-reason">{reason}</p>}
+        {googleEnabled && <GoogleButton lang={lang} onCredential={(credential) => enter('google', { credential })} />}
         <div className="account-tabs">
           <button type="button" aria-pressed={register} onClick={() => change('register')}>{t('New here')}</button>
           <button type="button" aria-pressed={!register} onClick={() => change('login')}>{t('I have an account')}</button>
@@ -59,6 +63,7 @@ function AccountSheet({ reason, name, onSubmit, onClose }) {
           <button className="submit-button" type="submit" disabled={busy}>{t(busy ? 'One moment…' : register ? 'Create account' : 'Sign in')}</button>
           {register && <small>{t('Others can see your name on events you create or join. Your email is never shown.')}</small>}
         </form>
+        <p className="account-privacy"><a href="/privasi.html" target="_blank" rel="noreferrer">{t('How Ramein uses your data')}</a></p>
       </section>
     </div>
   )
