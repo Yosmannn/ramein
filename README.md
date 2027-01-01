@@ -85,9 +85,9 @@ npm run dev
 npm test               # memakai database sementara, bukan Neon
 ```
 
-`render.yaml` memasang server ini di [Render](https://render.com). Percobaan login dibatasi 10 kali per email dalam 15 menit.
+Server ini dipasang di Vercel sebagai proyek kedua dengan Root Directory `server` (lihat `server/vercel.json`). Percobaan login dibatasi 10 kali per email dalam 15 menit.
 
-Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, lalu `004_chat.sql`. `002_contoh.sql` hanya untuk latihan.
+Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, lalu `005_percobaan.sql`. `002_contoh.sql` hanya untuk latihan.
 
 ## Monitoring (opsional)
 

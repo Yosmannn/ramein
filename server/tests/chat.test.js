@@ -11,7 +11,7 @@ const say = (name, body) => call('POST', `/events/${id}/messages`, { token: toke
 const join = (name, method = 'POST') => call(method, `/events/${id}/join`, { token: token[name] })
 
 before(async () => {
-  server = await startServer(undefined, { heartbeat: 200 })
+  server = await startServer(undefined, { heartbeat: 200, checkEvery: 50 })
   call = server.call
   for (const name of ['sari', 'budi', 'tono']) {
     token[name] = (await call('POST', '/auth/register', { body: { name, email: `${name}@contoh.com`, password: 'password-tes' } })).body.token
@@ -113,4 +113,29 @@ test('banyak pesan yang terlewat bisa diambil bertahap tanpa ada yang hilang', a
   assert.deepEqual([first.length, first[0].body, second.length, second.at(-1).body], [200, 'ke-1', 50, 'ke-250'])
   const latest = (await call('GET', `/events/${id}/messages`, { token: token.sari })).body
   assert.deepEqual([latest[0].body, latest.at(-1).body], ['ke-51', 'ke-250'])
+})
+
+test('pengirim dan penerima di dua salinan server yang berbeda tetap tersambung, tanpa pesan dobel', async () => {
+  const other = await startServer(server.db, { shared: true, checkEvery: 50 })
+  const budi = await other.connect(token.budi)
+  const sari = await server.connect(token.sari)
+  await Promise.all([budi.next(), sari.next()])
+  await say('sari', 'dari salinan A')
+  await other.call('POST', `/events/${id}/messages`, { token: token.budi, body: { body: 'dari salinan B' } })
+  await wait(300)
+  assert.deepEqual(budi.inbox.map(({ message }) => message.body).sort(), ['dari salinan A', 'dari salinan B'])
+  await say('sari', 'terakhir')
+  await wait(200)
+  assert.equal(budi.inbox.length, 3)
+  // tanpa yang tersambung, server berhenti mengecek supaya database bisa tidur
+  budi.socket.close()
+  sari.socket.close()
+  await wait(200)
+  let queries = 0
+  const { query } = server.db
+  server.db.query = (...values) => { queries += 1; return query.apply(server.db, values) }
+  await wait(300)
+  server.db.query = query
+  assert.equal(queries, 0)
+  await other.stop()
 })

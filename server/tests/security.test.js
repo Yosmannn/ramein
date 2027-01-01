@@ -27,12 +27,14 @@ test('login yang benar menghapus hitungan salah', async () => {
   }
 })
 
-test('kunci terbuka lagi setelah waktunya lewat', () => {
-  let time = 0
-  const limiter = createLimiter({ max: 2, minutes: 15, now: () => time })
-  assert.deepEqual([limiter.take('a'), limiter.take('a'), limiter.take('a'), limiter.take('b')], [true, true, false, true])
-  time = 15 * 60 * 1000
-  assert.equal(limiter.take('a'), true)
+test('kunci terbuka lagi setelah waktunya lewat, dan email tidak tersimpan apa adanya', async () => {
+  const limiter = createLimiter(server.db, 'tes', { max: 2, minutes: 15 })
+  const results = []
+  for (const key of ['a@b.com', 'a@b.com', 'a@b.com', 'lain']) results.push(await limiter.take(key))
+  assert.deepEqual(results, [true, true, false, true])
+  assert.ok(!JSON.stringify((await server.db.query('SELECT key FROM attempts')).rows).includes('a@b.com'))
+  await server.db.query("UPDATE attempts SET resets_at = now() - INTERVAL '1 second'")
+  assert.equal(await limiter.take('a@b.com'), true)
 })
 
 test('browser hanya boleh memakai server dari alamat Ramein', async () => {
