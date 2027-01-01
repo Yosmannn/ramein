@@ -1,7 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 
 // Client ID bukan rahasia: nilainya juga terlihat di aplikasi
-const CLIENT_ID = process.env.GOOGLE_CLIENT_ID || ''
+const CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '487436335-k91re5sfo6qrq9taq5mllic7ka0nlnk4.apps.googleusercontent.com'
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 
 // Memastikan surat keterangan benar-benar dibuat Google, untuk Ramein, dan belum kedaluwarsa.

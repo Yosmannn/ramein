@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from './i18n.js'
 
-// Dari console.cloud.google.com > Google Auth Platform > Clients. Bukan rahasia; kosong berarti tombolnya tidak tampil.
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
-export const googleEnabled = Boolean(CLIENT_ID)
+// Dari console.cloud.google.com > Google Auth Platform > Clients. Bukan rahasia, dan hanya berlaku di alamat Ramein.
+const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '487436335-k91re5sfo6qrq9taq5mllic7ka0nlnk4.apps.googleusercontent.com'
 
 // Baru diambil dari Google saat layar masuk dibuka, supaya yang hanya melihat-lihat tidak terhubung ke Google
 let loading

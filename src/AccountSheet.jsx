@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import GoogleButton, { googleEnabled } from './GoogleButton.jsx'
+import GoogleButton from './GoogleButton.jsx'
 import { t } from './i18n.js'
 
 const explain = (error, mode) => ({
@@ -48,7 +48,7 @@ function AccountSheet({ reason, name, lang, onSubmit, onClose }) {
         <div className="sheet-grip" />
         <div className="sheet-header"><h2 id="account-title">{t(register ? 'Create an account' : 'Sign in')}</h2><button type="button" onClick={onClose} aria-label={t('Close')}><X /></button></div>
         {reason && <p className="account-reason">{reason}</p>}
-        {googleEnabled && <GoogleButton lang={lang} onCredential={(credential) => enter('google', { credential })} />}
+        <GoogleButton lang={lang} onCredential={(credential) => enter('google', { credential })} />
         <div className="account-tabs">
           <button type="button" aria-pressed={register} onClick={() => change('register')}>{t('New here')}</button>
           <button type="button" aria-pressed={!register} onClick={() => change('login')}>{t('I have an account')}</button>
