@@ -14,7 +14,7 @@ function ChatList({ events, chats, countAttendees, onOpen, onClose }) {
             <img src={event.image} alt="" />
             <span className="chat-item-text">
               <strong>{event.title}</strong>
-              <span>{last ? `${authorName(last)}: ${messageText(last)}` : t('No messages yet. Say hi!')}</span>
+              <span>{last ? `${authorName(last)}: ${messageText(last)}` : t(event.remote ? 'Open to see the messages' : 'No messages yet. Say hi!')}</span>
               <small>{getTimeLabel(event)} · {countAttendees(event)} {t('people')}</small>
             </span>
             <ChevronRight />

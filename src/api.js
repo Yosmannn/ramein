@@ -1,5 +1,6 @@
 // Menghubungi backend Ramein
 const API = (import.meta.env.VITE_API_URL || 'https://ramein-server.vercel.app').replace(/\/$/, '')
+export const liveUrl = `${API.replace(/^http/, 'ws')}/live`
 
 export class ApiError extends Error {
   constructor(status, message) {

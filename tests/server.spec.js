@@ -1,5 +1,5 @@
 import { startServer } from '../server/tests/helpers.js'
-import { card, createEvent, detail, enterName, expect, openDetail, test } from './helpers.js'
+import { card, createEvent, detail, enterName, expect, messageBox, openDetail, test } from './helpers.js'
 
 // Dua orang dengan HP berbeda, memakai server Ramein sungguhan dan database sementara
 test.use({ realServer: true })
@@ -173,4 +173,99 @@ test('tombol Kembali menutup layar masuk saja, formulirnya tetap ada', async ({ 
   await page.goBack()
   await expect(sheet(page)).toHaveCount(0)
   await expect(page.locator('[name=title]')).toHaveValue('Setengah jadi')
+})
+
+const openChat = (page, title) => card(page, title).getByRole('button', { name: 'Buka obrolan acara' }).click()
+const live = (page) => expect(page.locator('.live-chat [role=status]')).toContainText('orang')
+const say = async (page, text) => { await messageBox(page).fill(text); await page.locator('.chat-send').click() }
+// Budi ikut acara Sari, lalu obrolannya dibuka. friend: Sari, langsung lewat server
+const startChat = async (page) => {
+  const { token, event } = await other()
+  await startSignedIn(page, 'Budi')
+  await card(page, 'Lari Pagi').locator('.going-button').click()
+  await expect(toast(page)).toContainText('Kamu ikut')
+  await detail(page).getByRole('button', { name: 'Obrolan' }).click()
+  await live(page)
+  const path = `/events/${event.id}/messages`
+  return { event, token, friend: (body) => server.call('POST', path, { token, body: { body } }), stored: async () => (await server.call('GET', path, { token })).body.map((item) => item.body) }
+}
+
+test('dua HP saling mengobrol tanpa memuat ulang', async ({ page, browser }) => {
+  const { token } = await startChat(page)
+  const context = await browser.newContext()
+  const second = await context.newPage()
+  await second.addInitScript((value) => {
+    localStorage.setItem('local-loop-session', value)
+    localStorage.setItem('local-loop-profile', JSON.stringify({ name: 'Sari' }))
+  }, JSON.stringify({ token, user: (await server.call('GET', '/auth/me', { token })).body }))
+  await second.goto('/')
+  await openChat(second, 'Lari Pagi')
+  await live(second)
+  await say(page, 'halo Sari')
+  await expect(second.locator('.chat-message.theirs')).toContainText('halo Sari')
+  await expect(second.locator('.chat-message.theirs')).toContainText('Budi')
+  await say(second, 'halo Budi')
+  await expect(page.locator('.chat-message.theirs')).toContainText('halo Budi')
+  await expect(page.locator('.chat-message')).toHaveCount(2)
+  await expect(page.locator('.chat-message.mine').getByLabel('Terkirim')).toBeVisible()
+  await context.close()
+})
+
+test('pesan yang masuk saat sambungan putus menyusul setelah tersambung lagi', async ({ page, context }) => {
+  const { friend } = await startChat(page)
+  await context.setOffline(true)
+  await expect(page.locator('.live-chat [role=status]')).toContainText('Menyambungkan')
+  await friend('kamu di mana?')
+  await context.setOffline(false)
+  await expect(page.locator('.chat-message.theirs')).toContainText('kamu di mana?')
+  await friend('sudah sampai')
+  await expect(page.locator('.chat-message.theirs')).toHaveCount(2)
+})
+
+test('pesan gagal bisa dikirim lagi, dan tidak pernah terkirim dua kali', async ({ page, context }) => {
+  const { stored } = await startChat(page)
+  // pesannya sampai ke server, tapi jawabannya hilang dan sambungan langsungnya mati
+  await page.evaluate(() => { window.WebSocket = class { close() {} } })
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await context.route('**/messages', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    return route.abort()
+  })
+  await say(page, 'otw')
+  await expect(page.locator('.chat-failed')).toBeVisible()
+  await context.unroute('**/messages')
+  await page.locator('.chat-failed').click()
+  await expect(page.locator('.chat-failed')).toHaveCount(0)
+  await expect(page.locator('.chat-message.mine').getByLabel('Terkirim')).toBeVisible()
+  expect(await stored()).toEqual(['otw'])
+})
+
+test('pesan yang gagal tidak hilang saat obrolan ditutup', async ({ page, context }) => {
+  await startChat(page)
+  await context.route('**/messages', (route) => route.abort())
+  await say(page, 'jangan hilang')
+  await expect(page.locator('.chat-failed')).toBeVisible()
+  await page.locator('.chat-back').click()
+  await expect(toast(page)).toContainText('belum terkirim')
+  await detail(page).getByRole('button', { name: 'Obrolan' }).click()
+  await expect(messageBox(page)).toHaveValue('jangan hilang')
+})
+
+test('sambungan langsung ditutup begitu obrolan ditutup', async ({ page }) => {
+  const sockets = []
+  page.on('websocket', (socket) => sockets.push(socket))
+  await startChat(page)
+  expect(sockets.filter((socket) => !socket.isClosed())).toHaveLength(1)
+  await page.locator('.chat-back').click()
+  await expect.poll(() => sockets.filter((socket) => !socket.isClosed()).length).toBe(0)
+})
+
+test('banyak pesan beruntun tetap berurutan dan tidak meluber', async ({ page }) => {
+  const { stored } = await startChat(page)
+  const texts = Array.from({ length: 8 }, (_, index) => `pesan ${index}`)
+  for (const text of [...texts, 'W'.repeat(400)]) await say(page, text)
+  await expect(page.locator('.chat-message.mine').getByLabel('Terkirim')).toHaveCount(9)
+  expect((await stored()).slice(0, 8)).toEqual(texts)
+  expect(await page.locator('.chat-messages').evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0)
 })

@@ -3,6 +3,7 @@ import { Bookmark, ChevronDown, Compass, Map, MessageCircle, Plus, Radar, Search
 import AccountSheet from './AccountSheet.jsx'
 import ChatList from './ChatList.jsx'
 import ChatPanel from './ChatPanel.jsx'
+import LiveChat from './LiveChat.jsx'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import EventCard from './EventCard.jsx'
 import EventDetail from './EventDetail.jsx'
@@ -88,7 +89,6 @@ function App() {
   const [planVotes, setPlanVotes] = useState(readVotes)
   const [dismissed, setDismissed] = useState(readDismissed)
   const joinedEvents = events.filter((event) => goingIds.has(event.id))
-  const chatEvents = joinedEvents.filter((event) => !event.remote) // obrolan acara di server menyusul
   const reminders = findReminders(joinedEvents, getStart, dismissed)
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine)
   const [toast, setToast] = useState('')
@@ -183,7 +183,8 @@ function App() {
 
   const hasSaved = events.some((event) => savedIds.has(event.id) && !isPast(event))
 
-  const activeChatEvent = events.find((event) => event.id === chatEventId)
+  // obrolan di server hanya untuk peserta yang sudah masuk
+  const activeChatEvent = events.find((event) => event.id === chatEventId && (!event.remote || (event.joinedByMe && server.session)))
 
   const keepLinkEvent = (event) => {
     setLocalEvents((current) => (current.some((item) => item.id === event.id) ? current : [event, ...current]))
@@ -312,6 +313,10 @@ function App() {
   }
 
   const openChat = (id) => { setLastChatEventId(id); setChatEventId(id) }
+  const keepUnsent = (id, text) => {
+    setDrafts((current) => ({ ...current, [id]: [text, current[id]].filter(Boolean).join('\n').slice(0, 1000) }))
+    showToast(t('A message was not sent. It is back in the message box.'))
+  }
   const sendMessage = (message) => {
     setChatMessages((current) => ({ ...current, [chatEventId]: [...(current[chatEventId] || []), message] }))
   }
@@ -534,15 +539,15 @@ function App() {
         <button className="bottom-tab chat-bottom-tab" type="button" onClick={() => {
           if (chatEventId !== null || chatListOpen) { closePanels(); return }
           closePanels()
-          if (chatEvents.length === 0) showToast(t(joinedEvents.length ? 'Chat for published events is coming soon' : 'Join an event to open its group chat'))
-          else if (chatEvents.length === 1) setChatEventId(chatEvents[0].id)
+          if (joinedEvents.length === 0) showToast(t('Join an event to open its group chat'))
+          else if (joinedEvents.length === 1) setChatEventId(joinedEvents[0].id)
           else setChatListOpen(true)
         }}><MessageCircle /><span>{t('Chats')}</span></button>
         <button className="bottom-tab" type="button" onClick={() => { const open = !profileOpen; closePanels(); setProfileOpen(open) }}><UserRound /><span>{t('Profile')}</span></button>
       </nav>
 
       {chatListOpen && (
-        <ChatList events={chatEvents} chats={chatMessages} countAttendees={countAttendees}
+        <ChatList events={joinedEvents} chats={chatMessages} countAttendees={countAttendees}
           onOpen={(id) => { setChatListOpen(false); openChat(id) }} onClose={() => setChatListOpen(false)} />
       )}
 
@@ -572,7 +577,13 @@ function App() {
         <button className="profile-backdrop" type="button" tabIndex={-1} aria-label={t('Close')} onClick={closePanels} />
       )}
 
-      {activeChatEvent && (
+      {activeChatEvent?.remote && (
+        <LiveChat key={chatEventId} event={activeChatEvent} session={server.session} call={server.call} count={countAttendees(activeChatEvent)}
+          draft={drafts[chatEventId] || ''} onDraft={(text) => setDrafts((current) => ({ ...current, [activeChatEvent.id]: text }))}
+          onUnsent={(text) => keepUnsent(activeChatEvent.id, text)}
+          onClose={() => setChatEventId(null)} onOpenDetail={() => { setDetailEventId(chatEventId); setChatEventId(null) }} />
+      )}
+      {activeChatEvent && !activeChatEvent.remote && (
         <ChatPanel key={chatEventId} event={activeChatEvent} messages={getMessages(chatMessages, chatEventId)} count={countAttendees(activeChatEvent)}
           draft={drafts[chatEventId] || ''} vote={planVotes[chatEventId]}
           onDraft={(text) => setDrafts((current) => ({ ...current, [chatEventId]: text }))} onSend={sendMessage}

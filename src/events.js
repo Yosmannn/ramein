@@ -58,7 +58,7 @@ export const distanceLabel = (event, origin) => (event.lat ? ` · ${getKm(event,
 export function getTimeLabel(event) {
   if (!event.date) return localTime(event.time.replace(/^(Today|Tomorrow|Sat)/, (word) => t(word)), getClock(event))
   const [hour, minute] = getClock(event).split(':').map(Number)
-  const clock = new Date(2000, 0, 1, hour, minute).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
+  const clock = new Date(2000, 0, 1, hour, minute).toLocaleTimeString(locale(), { hour: locale().startsWith('id') ? '2-digit' : 'numeric', minute: '2-digit' })
   const date = new Date(`${event.date}T00:00`)
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)

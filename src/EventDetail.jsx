@@ -24,7 +24,7 @@ function EventDetail({ event, known, count, going, area, origin, profile, onClos
         <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(event.id) ? 'M' : hostInitial}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(event.id) ? 'Maya' : event.from || t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
         <div className="detail-attendees"><strong>{count}{event.capacity ? ` / ${event.capacity}` : ''} {t('people')}</strong><div className="detail-faces">{isStarter(event.id) ? <><span>M</span><span>L</span><span>J</span></> : <>{event.from && <span>{hostInitial}</span>}{going && <span>{myInitial}</span>}</>}</div></div>
         <div className="detail-actions">
-          {!event.remote && <button className="detail-chat" type="button" onClick={onChat}><MessageCircle /> {t('Chat')}</button>}
+          <button className="detail-chat" type="button" onClick={onChat}><MessageCircle /> {t('Chat')}</button>
           {!ended && !(isHost(event) && going) && <button className={`detail-going ${going ? 'going' : ''}`} type="button" onClick={onJoin}>{going ? t('Leave event') : t('Join in!')}</button>}
         </div>
         {event.from && !event.remote && !ended && <p className="link-note">{t('{name} can’t see that you joined yet. Let them know directly.', { name: event.from })}</p>}
