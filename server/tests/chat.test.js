@@ -188,3 +188,17 @@ test('tanda dibaca: hanya maju, hanya untuk pesan acara ini, hanya untuk peserta
   phone.socket.close()
   await local.stop()
 })
+
+test('pesan lama dimuat per halaman dengan before, tanpa ada yang terlewat', async () => {
+  const local = await startServer()
+  const { token, user } = (await local.call('POST', '/auth/register', { body: { name: 'sari', email: 'sari@contoh.com', password: 'password-tes' } })).body
+  const { body: { id } } = await local.call('POST', '/events', { token, body: { title: 'Nobar', location: 'Tebet', starts_at: new Date(Date.now() + 86400000).toISOString(), capacity: 5 } })
+  await local.db.query("INSERT INTO messages (event_id, user_id, body) SELECT $1, $2, 'pesan ' || n FROM generate_series(1, 250) AS n", [id, user.id])
+  const page = async (query = '') => (await local.call('GET', `/events/${id}/messages${query}`, { token })).body
+  const latest = await page()
+  const older = await page(`?before=${latest[0].id}`)
+  assert.deepEqual([latest.length, older.length], [200, 50])
+  assert.deepEqual([...older, ...latest].map((message) => message.body), Array.from({ length: 250 }, (_, index) => `pesan ${index + 1}`))
+  assert.equal((await local.call('GET', `/events/${id}/messages?before=abc`, { token })).status, 400)
+  await local.stop()
+})

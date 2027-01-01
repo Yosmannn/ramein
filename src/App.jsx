@@ -288,12 +288,7 @@ function App() {
   }, event.id)
   const toggleGoing = (event) => {
     const isGoing = goingIds.has(event.id)
-    if (event.remote && !isGoing && !server.session) {
-      setSignIn({ reason: t('Sign in to join {title}.', { title: event.title }), then: () => joinRemote(event) })
-      return
-    }
-    if (isGoing && !window.confirm(t('Leave {title}?', { title: event.title }))) return
-
+    // diperiksa sebelum meminta masuk, supaya orang tidak mendaftar sia-sia
     if (!isGoing && isPast(event)) {
       showToast(t('This event has ended'))
       return
@@ -302,6 +297,12 @@ function App() {
       showToast(t('This event is full'))
       return
     }
+    if (event.remote && !isGoing && !server.session) {
+      setSignIn({ reason: t('Sign in to join {title}.', { title: event.title }), then: () => joinRemote(event) })
+      return
+    }
+    if (isGoing && !window.confirm(t('Leave {title}?', { title: event.title }))) return
+
 
     if (event.remote) {
       if (!isGoing) joinRemote(event)

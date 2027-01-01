@@ -299,14 +299,15 @@ export function createApp(db, live, { origins = [], proxies = 0, google } = {}) 
   // ?after=120 mengambil pesan setelah nomor 120: dipakai saat HP tersambung lagi setelah kehilangan sinyal
   app.get('/events/:id/messages', requireUser, requireMember, async (request, response) => {
     const after = check.messageId(request.query.after ?? '0')
+    const before = check.messageId(request.query.before ?? '999999999') // untuk memuat pesan yang lebih lama
     const { rows } = await db.query(
       `SELECT * FROM (
          SELECT ${messageColumns} FROM messages
          JOIN users ON users.id = messages.user_id
-         WHERE messages.event_id = $1 AND messages.id > $2
+         WHERE messages.event_id = $1 AND messages.id > $2 AND messages.id < $3
          ORDER BY messages.id ${after ? 'ASC' : 'DESC'} LIMIT 200
        ) AS latest ORDER BY id`,
-      [request.eventId, after],
+      [request.eventId, after, before],
     )
     response.json(rows)
   })
