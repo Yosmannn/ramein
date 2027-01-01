@@ -1,17 +1,18 @@
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
-import { createApp } from '../src/app.js'
+import { createServer } from '../src/server.js'
 
 // PostgreSQL sementara di memori: tes tidak pernah menyentuh database Neon
-export async function startServer(db = new PGlite()) {
-  for (const file of ['001_tabel.sql', '003_sesi.sql']) {
+export async function startServer(db = new PGlite(), options) {
+  for (const file of ['001_tabel.sql', '003_sesi.sql', '004_chat.sql']) {
     await (db.exec ?? db.query).call(db, await readFile(new URL(`../db/${file}`, import.meta.url), 'utf8'))
   }
-  const server = createApp(db).listen(0)
-  await new Promise((resolve) => server.once('listening', resolve))
+  const server = createServer(db, options)
+  await new Promise((resolve) => server.http.listen(0, resolve))
+  const { port } = server.http.address()
 
   const call = async (method, path, { body, token } = {}) => {
-    const response = await fetch(`http://localhost:${server.address().port}${path}`, {
+    const response = await fetch(`http://localhost:${port}${path}`, {
       method,
       headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
@@ -19,5 +20,18 @@ export async function startServer(db = new PGlite()) {
     const answer = await response.text()
     return { status: response.status, body: answer ? JSON.parse(answer) : null }
   }
-  return { db, call, stop: async () => { server.close(); await db.close() } }
+
+  // Sambungan langsung seperti di HP. next() menunggu kiriman berikutnya.
+  const connect = async (token) => {
+    const socket = new WebSocket(`ws://localhost:${port}/live`)
+    const inbox = []
+    const waiting = []
+    const receive = (item) => (waiting.length ? waiting.shift()(item) : inbox.push(item))
+    socket.onmessage = ({ data }) => receive(JSON.parse(data))
+    socket.onclose = ({ code }) => receive({ closed: code })
+    await new Promise((resolve) => { socket.onopen = resolve })
+    if (token !== undefined) socket.send(typeof token === 'string' ? JSON.stringify({ token }) : token.raw)
+    return { socket, inbox, next: () => (inbox.length ? Promise.resolve(inbox.shift()) : new Promise((resolve) => waiting.push(resolve))) }
+  }
+  return { db, call, connect, stop: async () => { await server.stop(); await db.close() } }
 }

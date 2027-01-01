@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { createApp } from '../src/app.js'
+import { createServer } from '../src/server.js'
 import { startServer } from './helpers.js'
 
 let server
@@ -45,10 +45,10 @@ test('acara yang tidak ada: 404, nomor ngawur atau SQL titipan: 400', async () =
 
 test('error database tidak dibocorkan ke pengguna', async (t) => {
   t.mock.method(console, 'error', () => {})
-  const broken = createApp({ query: async () => { throw new Error('password authentication failed') } }).listen(0)
-  await new Promise((resolve) => broken.once('listening', resolve))
-  const response = await fetch(`http://localhost:${broken.address().port}/events`)
-  broken.close()
+  const broken = createServer({ query: async () => { throw new Error('password authentication failed') } })
+  await new Promise((resolve) => broken.http.listen(0, resolve))
+  const response = await fetch(`http://localhost:${broken.http.address().port}/events`, { headers: { Connection: 'close' } })
   assert.equal(response.status, 500)
   assert.doesNotMatch(await response.text(), /password/)
+  await broken.stop()
 })

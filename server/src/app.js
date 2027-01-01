@@ -1,8 +1,7 @@
 import express from 'express'
-import { hashPassword, hashToken, newToken, unknownUserHash, verifyPassword } from './auth.js'
+import { hashPassword, unknownUserHash, verifyPassword } from './auth.js'
+import { findSession, startSession } from './sessions.js'
 import * as check from './validate.js'
-
-const SESSION_DAYS = 30
 
 // Dipakai oleh daftar acara dan detail acara, supaya bentuk datanya selalu sama
 const selectEvents = `
@@ -13,32 +12,21 @@ const selectEvents = `
   JOIN users ON users.id = events.creator_id
   LEFT JOIN participants ON participants.event_id = events.id`
 
-// db dikirim dari luar: Neon saat dijalankan, database sementara saat dites
-export function createApp(db) {
+// Bentuk pesan yang sama untuk riwayat dan untuk sambungan langsung
+const messageColumns = `messages.id, messages.event_id, messages.body, messages.sent_at,
+  json_build_object('id', users.id, 'name', users.name) AS author`
+
+export function createApp(db, live) {
   const app = express()
   app.use(express.json({ limit: '20kb' }))
-
-  const startSession = async (user) => {
-    const token = newToken()
-    await db.query(
-      `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + $3 * INTERVAL '1 day')`,
-      [hashToken(token), user.id, SESSION_DAYS],
-    )
-    return { token, user: { id: user.id, name: user.name } }
-  }
 
   // Penjaga pintu: alamat yang memakainya hanya bisa dibuka setelah masuk
   const requireUser = async (request, response, next) => {
     const token = request.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1]
-    const { rows } = token ? await db.query(
-      `SELECT users.id, users.name FROM sessions
-       JOIN users ON users.id = sessions.user_id
-       WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`,
-      [hashToken(token)],
-    ) : { rows: [] }
-    if (!rows.length) return response.status(401).json({ error: 'Silakan masuk dulu.' })
-    request.user = rows[0]
-    request.token = token
+    const session = await findSession(db, token)
+    if (!session) return response.status(401).json({ error: 'Silakan masuk dulu.' })
+    request.user = session.user
+    request.tokenHash = session.tokenHash
     next()
   }
 
@@ -64,7 +52,7 @@ export function createApp(db) {
       [name, email, passwordHash],
     )
     if (!rows.length) return response.status(409).json({ error: 'Email ini sudah terdaftar.' })
-    response.status(201).json(await startSession(rows[0]))
+    response.status(201).json(await startSession(db, rows[0]))
   })
 
   app.post('/auth/login', async (request, response) => {
@@ -76,11 +64,12 @@ export function createApp(db) {
     const correct = await verifyPassword(password, user?.password_hash ?? unknownUserHash)
     // pesannya sengaja sama, supaya orang lain tidak tahu email mana yang terdaftar
     if (!user || !correct) return response.status(401).json({ error: 'Email atau password salah.' })
-    response.json(await startSession(user))
+    response.json(await startSession(db, user))
   })
 
   app.post('/auth/logout', requireUser, async (request, response) => {
-    await db.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(request.token)])
+    await db.query('DELETE FROM sessions WHERE token_hash = $1', [request.tokenHash])
+    live.endSession(request.tokenHash)
     response.status(204).end()
   })
 
@@ -165,6 +154,49 @@ export function createApp(db) {
     if (event.creator_id === request.user.id) return response.status(409).json({ error: 'Penyelenggara tidak bisa keluar dari acaranya sendiri.' })
     await db.query('DELETE FROM participants WHERE user_id = $1 AND event_id = $2', [request.user.id, id])
     response.json(await findEvent(id))
+  })
+
+  // Obrolan hanya untuk peserta
+  const requireMember = async (request, response, next) => {
+    request.eventId = check.eventId(request.params.id)
+    const { rows: [event] } = await db.query(
+      `SELECT EXISTS (SELECT 1 FROM participants WHERE event_id = events.id AND user_id = $2) AS member
+       FROM events WHERE id = $1`,
+      [request.eventId, request.user.id],
+    )
+    if (!event) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
+    if (!event.member) return response.status(403).json({ error: 'Ikut acaranya dulu untuk membuka obrolan.' })
+    next()
+  }
+
+  // Tanpa after: 200 pesan terakhir.
+  // ?after=120 mengambil pesan setelah nomor 120: dipakai saat HP tersambung lagi setelah kehilangan sinyal
+  app.get('/events/:id/messages', requireUser, requireMember, async (request, response) => {
+    const after = check.messageId(request.query.after ?? '0')
+    const { rows } = await db.query(
+      `SELECT * FROM (
+         SELECT ${messageColumns} FROM messages
+         JOIN users ON users.id = messages.user_id
+         WHERE messages.event_id = $1 AND messages.id > $2
+         ORDER BY messages.id ${after ? 'ASC' : 'DESC'} LIMIT 200
+       ) AS latest ORDER BY id`,
+      [request.eventId, after],
+    )
+    response.json(rows)
+  })
+
+  app.post('/events/:id/messages', requireUser, requireMember, async (request, response) => {
+    const body = check.text(request.body?.body, 'Pesan', 1000)
+    const { rows: [message] } = await db.query(
+      `WITH messages AS (
+         INSERT INTO messages (event_id, user_id, body) VALUES ($1, $2, $3) RETURNING *
+       )
+       SELECT ${messageColumns} FROM messages JOIN users ON users.id = messages.user_id`,
+      [request.eventId, request.user.id, body],
+    )
+    response.status(201).json(message)
+    // Pesannya sudah tersimpan. Kalau pengantaran gagal, penerima tetap mendapatkannya dari riwayat.
+    await live.publish(message).catch((error) => console.error('Gagal mengantar pesan:', error.message))
   })
 
   app.use((request, response) => response.status(404).json({ error: 'Alamat tidak ditemukan.' }))

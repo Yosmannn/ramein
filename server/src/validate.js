@@ -39,7 +39,9 @@ export function capacity(value) {
   return value
 }
 
-export function eventId(value) {
-  if (!/^\d{1,9}$/.test(value)) fail('Nomor acara tidak valid.')
+const number = (value, label) => {
+  if (typeof value !== 'string' || !/^\d{1,9}$/.test(value)) fail(`${label} tidak valid.`)
   return Number(value)
 }
+export const eventId = (value) => number(value, 'Nomor acara')
+export const messageId = (value) => number(value, 'Nomor pesan')
