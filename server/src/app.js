@@ -1,6 +1,7 @@
 import express from 'express'
 import { hashPassword, unknownUserHash, verifyPassword } from './auth.js'
 import { createLimiter } from './limits.js'
+import { messageColumns } from './messages.js'
 import { findSession, startSession } from './sessions.js'
 import * as check from './validate.js'
 
@@ -13,18 +14,14 @@ const selectEvents = `
   JOIN users ON users.id = events.creator_id
   LEFT JOIN participants ON participants.event_id = events.id`
 
-// Bentuk pesan yang sama untuk riwayat dan untuk sambungan langsung
-const messageColumns = `messages.id, messages.event_id, messages.body, messages.sent_at,
-  json_build_object('id', users.id, 'name', users.name) AS author`
-
 // origins: alamat aplikasi yang boleh memakai server ini dari browser
 export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', proxies) // berapa perantara di depan server, supaya alamat pengunjung terbaca benar
-  const loginsPerEmail = createLimiter({ max: 10, minutes: 15 })
-  const loginsPerAddress = createLimiter({ max: 50, minutes: 15 })
-  const registersPerAddress = createLimiter({ max: 30, minutes: 60 })
+  const loginsPerEmail = createLimiter(db, 'masuk-email', { max: 10, minutes: 15 })
+  const loginsPerAddress = createLimiter(db, 'masuk-alamat', { max: 50, minutes: 15 })
+  const registersPerAddress = createLimiter(db, 'daftar-alamat', { max: 30, minutes: 60 })
   const tooMany = (response) => response.status(429).json({ error: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.' })
 
   app.use((request, response, next) => {
@@ -69,7 +66,7 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
     const name = check.text(body.name, 'Nama', 40)
     const email = check.email(body.email)
     const password = check.newPassword(body.password)
-    if (!registersPerAddress.take(request.ip)) return tooMany(response)
+    if (!await registersPerAddress.take(request.ip)) return tooMany(response)
     const passwordHash = await hashPassword(password)
     // ON CONFLICT: kalau emailnya sudah ada, tidak ada baris yang dibuat
     const { rows } = await db.query(
@@ -86,13 +83,13 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
       throw new check.InputError('Isi email dan password.')
     }
     const account = email.trim().toLowerCase().slice(0, 254)
-    if (!loginsPerAddress.take(request.ip) || !loginsPerEmail.take(account)) return tooMany(response)
+    if (!await loginsPerAddress.take(request.ip) || !await loginsPerEmail.take(account)) return tooMany(response)
     const { rows: [user] } = await db.query('SELECT id, name, password_hash FROM users WHERE email = $1', [account])
     const correct = await verifyPassword(password, user?.password_hash ?? unknownUserHash)
     // pesannya sengaja sama, supaya orang lain tidak tahu email mana yang terdaftar
     if (!user || !correct) return response.status(401).json({ error: 'Email atau password salah.' })
-    loginsPerEmail.clear(account)
-    loginsPerAddress.giveBack(request.ip)
+    await loginsPerEmail.clear(account)
+    await loginsPerAddress.giveBack(request.ip)
     response.json(await startSession(db, user))
   })
 
@@ -223,9 +220,10 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
        SELECT ${messageColumns} FROM messages JOIN users ON users.id = messages.user_id`,
       [request.eventId, request.user.id, body],
     )
-    response.status(201).json(message)
     // Pesannya sudah tersimpan. Kalau pengantaran gagal, penerima tetap mendapatkannya dari riwayat.
+    // Dikerjakan sebelum menjawab, karena Vercel bisa menidurkan server begitu jawabannya terkirim.
     await live.publish(message).catch((error) => console.error('Gagal mengantar pesan:', error.message))
+    response.status(201).json(message)
   })
 
   app.use((request, response) => response.status(404).json({ error: 'Alamat tidak ditemukan.' }))

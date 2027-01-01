@@ -6,6 +6,7 @@ export function connect(connectionString) {
   // Neon memutus koneksi saat databasenya tidur. Tanpa ini, server ikut mati.
   pool.on('error', (error) => console.error('Koneksi database terputus:', error.message))
   return {
+    pool,
     query: (sql, values) => pool.query(sql, values),
     close: () => pool.end(),
     async transaction(work) {

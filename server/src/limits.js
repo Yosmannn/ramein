@@ -1,29 +1,22 @@
-// Membatasi percobaan, misalnya menebak password. Hitungannya disimpan di memori dan hilang saat server dimulai ulang.
-export function createLimiter({ max, minutes, now = Date.now }) {
-  const entries = new Map()
-  const current = (key) => {
-    const entry = entries.get(key)
-    if (entry && entry.until > now()) return entry
-    entries.delete(key)
-    return undefined
-  }
+import { hashToken } from './auth.js'
+
+// Membatasi percobaan, misalnya menebak password
+export function createLimiter(db, name, { max, minutes }) {
+  const keyFor = (value) => `${name}:${hashToken(value)}`
   return {
-    // true kalau masih boleh. Dihitung sebelum passwordnya diperiksa, supaya banyak percobaan serentak tidak lolos.
-    take(key) {
-      const entry = current(key)
-      if (entry) {
-        if (entry.count >= max) return false
-        entry.count += 1
-        return true
-      }
-      if (entries.size >= 10000) for (const old of entries.keys()) if (!current(old)) entries.delete(old)
-      entries.set(key, { count: 1, until: now() + minutes * 60 * 1000 })
-      return true
+    // true kalau masih boleh. Menambah dan membaca dalam satu perintah, supaya percobaan serentak tidak lolos.
+    async take(value) {
+      const { rows } = await db.query(
+        `INSERT INTO attempts (key, count, resets_at) VALUES ($1, 1, now() + $2 * INTERVAL '1 minute')
+         ON CONFLICT (key) DO UPDATE SET
+           count = CASE WHEN attempts.resets_at <= now() THEN 1 ELSE attempts.count + 1 END,
+           resets_at = CASE WHEN attempts.resets_at <= now() THEN excluded.resets_at ELSE attempts.resets_at END
+         RETURNING count`,
+        [keyFor(value), minutes],
+      )
+      return rows[0].count <= max
     },
-    giveBack(key) {
-      const entry = current(key)
-      if (entry) entry.count -= 1
-    },
-    clear: (key) => entries.delete(key),
+    giveBack: (value) => db.query('UPDATE attempts SET count = count - 1 WHERE key = $1', [keyFor(value)]),
+    clear: (value) => db.query('DELETE FROM attempts WHERE key = $1 OR resets_at < now()', [keyFor(value)]),
   }
 }
