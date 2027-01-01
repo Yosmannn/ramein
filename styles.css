@@ -733,3 +733,11 @@ button.location-button { max-width: 100%; text-align: left; cursor: pointer; }
 .plan-item > span { min-width: 0; overflow-wrap: anywhere; }
 .chat-unseen { position: absolute; z-index: 2; bottom: 76px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 13px; font-weight: 700; box-shadow: 0 4px 12px rgba(32, 35, 31, .25); }
 .chat-unseen svg { width: 15px; }
+
+/* Pesan belum dibaca */
+.unread-dot { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid #fff; border-radius: 999px; background: #d4351c; color: #fff; font-size: 10px; font-weight: 800; line-height: 1; }
+.unread-dot:empty { min-width: 14px; width: 14px; height: 14px; padding: 0; }
+.bottom-tab .unread-dot { position: absolute; top: 4px; left: calc(50% + 4px); }
+.chat-event-button { position: relative; }
+.chat-event-button .unread-dot { position: absolute; top: -4px; right: -4px; }
+.chat-item.unread .chat-item-text > span { color: var(--ink); font-weight: 800; }

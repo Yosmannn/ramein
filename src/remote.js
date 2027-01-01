@@ -10,6 +10,7 @@ export function fromServer(event) {
     remote: true,
     mine: event.mine,
     joinedByMe: event.joined_by_me,
+    lastMessage: event.last_message ?? null,
     title: event.title,
     category: event.category,
     description: event.description,

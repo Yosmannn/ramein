@@ -13,7 +13,13 @@ const eventsWhere = (condition) => `
          events.starts_at, events.capacity, users.name AS host,
          COUNT(participants.user_id)::int AS joined,
          COALESCE(events.creator_id = $1::int, false) AS mine,
-         COALESCE(bool_or(participants.user_id = $1::int), false) AS joined_by_me
+         COALESCE(bool_or(participants.user_id = $1::int), false) AS joined_by_me,
+         -- isi obrolan hanya untuk peserta, jadi orang lain selalu mendapat NULL
+         CASE WHEN bool_or(participants.user_id = $1::int) THEN (
+           SELECT json_build_object('id', messages.id, 'body', left(messages.body, 100), 'author', authors.name, 'mine', messages.user_id = $1::int)
+           FROM messages JOIN users AS authors ON authors.id = messages.user_id
+           WHERE messages.event_id = events.id ORDER BY messages.id DESC LIMIT 1
+         ) END AS last_message
   FROM events
   JOIN users ON users.id = events.creator_id
   LEFT JOIN participants ON participants.event_id = events.id

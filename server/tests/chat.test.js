@@ -139,3 +139,21 @@ test('pengirim dan penerima di dua salinan server yang berbeda tetap tersambung,
   assert.equal(queries, 0)
   await other.stop()
 })
+
+test('pesan terakhir di daftar acara hanya terlihat oleh pesertanya', async () => {
+  const local = await startServer()
+  const person = async (name) => (await local.call('POST', '/auth/register', { body: { name, email: `${name}@contoh.com`, password: 'password-tes' } })).body.token
+  const [sari, budi] = [await person('sari'), await person('budi')]
+  const { body: { id } } = await local.call('POST', '/events', { token: sari, body: { title: 'Nobar', location: 'Tebet', starts_at: new Date(Date.now() + 86400000).toISOString(), capacity: 5 } })
+  const last = async (token) => (await local.call('GET', '/events', { token })).body[0].last_message
+  assert.equal(await last(sari), null)
+  await local.call('POST', `/events/${id}/messages`, { token: sari, body: { body: 'rahasia peserta' } })
+  const { id: message, ...rest } = await last(sari)
+  assert.ok(message > 0)
+  assert.deepEqual(rest, { body: 'rahasia peserta', author: 'sari', mine: true })
+  assert.equal(await last(budi), null)
+  assert.equal(await last(undefined), null)
+  await local.call('POST', `/events/${id}/join`, { token: budi })
+  assert.equal((await last(budi)).mine, false)
+  await local.stop()
+})

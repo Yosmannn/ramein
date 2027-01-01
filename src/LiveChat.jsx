@@ -6,7 +6,7 @@ import { formatSentAt } from './messages.js'
 import { useLiveChat } from './useLiveChat.js'
 
 // Obrolan acara yang terbit di server: semua peserta melihat pesan yang sama
-function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onClose, onOpenDetail }) {
+function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onSeen, onClose, onOpenDetail }) {
   const { messages, pending, status, loaded, unreachable, send, resend } = useLiveChat({ eventId: event.id, token: session.token, userId: session.user.id, call, onUnsent })
   const scroller = useRef(null)
   const atBottom = useRef(true)
@@ -17,6 +17,13 @@ function LiveChat({ event, session, call, count, draft, onDraft, onUnsent, onClo
     if (atBottom.current) scroller.current.scrollTop = scroller.current.scrollHeight
     else setUnseen(true)
   }, [last, pending.length])
+  // dianggap terbaca begitu tampil di obrolan yang sedang terbuka
+  useEffect(() => {
+    const mark = () => { if (last && document.visibilityState === 'visible') onSeen(event.id, last) }
+    mark()
+    document.addEventListener('visibilitychange', mark)
+    return () => document.removeEventListener('visibilitychange', mark)
+  }, [event.id, last, onSeen])
   const onScroll = () => {
     const box = scroller.current
     atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80

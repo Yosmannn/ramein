@@ -33,7 +33,7 @@ test('jumlah peserta benar, termasuk acara tanpa peserta', async () => {
 test('detail acara memuat penyelenggara tanpa membocorkan email atau password', async () => {
   const { body } = await get('/events/1')
   assert.equal(body.host, 'Sari')
-  assert.deepEqual(Object.keys(body).sort(), ['capacity', 'category', 'description', 'host', 'id', 'joined', 'joined_by_me', 'lat', 'lng', 'location', 'mine', 'starts_at', 'title'])
+  assert.deepEqual(Object.keys(body).sort(), ['capacity', 'category', 'description', 'host', 'id', 'joined', 'joined_by_me', 'last_message', 'lat', 'lng', 'location', 'mine', 'starts_at', 'title'])
 })
 
 test('acara yang tidak ada: 404, nomor ngawur atau SQL titipan: 400', async () => {

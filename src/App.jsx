@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react'
 import { Bookmark, ChevronDown, Compass, Map, MessageCircle, Plus, Radar, Search, SlidersHorizontal, UserRound, WifiOff } from 'lucide-react'
 import AccountSheet from './AccountSheet.jsx'
 import ChatList from './ChatList.jsx'
@@ -20,7 +20,7 @@ import { findMe } from './location.js'
 import ProfilePanel from './ProfilePanel.jsx'
 import { findReminders, reminderKey } from './reminder.js'
 import { eventUrl, takeSharedEvent } from './share.js'
-import { defaultProfile, readChats, readDismissed, readIds, readLanguage, readLastChat, readProfile, readVotes, store, readPlace } from './storage.js'
+import { defaultProfile, readChats, readDismissed, readIds, readLanguage, readLastChat, readProfile, readVotes, store, readPlace, readSeen } from './storage.js'
 import { serverMessage } from './api.js'
 import { useServer } from './useServer.js'
 import Welcome from './Welcome.jsx'
@@ -60,6 +60,8 @@ function App() {
     const joined = [...readIds('local-loop-going')]
     return storedLastChat !== null && joined.includes(storedLastChat) ? storedLastChat : (joined[0] || null)
   })
+  const [seen, setSeen] = useState(readSeen)
+  const isUnread = (event) => Boolean(event.joinedByMe && event.lastMessage && !event.lastMessage.mine && event.lastMessage.id > (seen[event.id] || 0))
   const [chatListOpen, setChatListOpen] = useState(false)
   // draf disimpan per acara supaya tidak terbawa ke obrolan lain
   const [drafts, setDrafts] = useState({})
@@ -95,6 +97,7 @@ function App() {
   const [planVotes, setPlanVotes] = useState(readVotes)
   const [dismissed, setDismissed] = useState(readDismissed)
   const joinedEvents = events.filter((event) => goingIds.has(event.id))
+  const unreadCount = joinedEvents.filter(isUnread).length
   const reminders = findReminders(joinedEvents, getStart, dismissed)
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine)
   const [toast, setToast] = useState('')
@@ -104,6 +107,7 @@ function App() {
       'local-loop-events': () => setLocalEvents(loadEvents()),
       'local-loop-saved': () => setSavedIds(readIds('local-loop-saved')),
       'local-loop-going': () => setLocalGoing(readIds('local-loop-going')),
+      'local-loop-seen': () => setSeen(readSeen()),
       'local-loop-chats': () => setChatMessages(readChats()),
       'local-loop-votes': () => setPlanVotes(readVotes()),
       'local-loop-reminders': () => setDismissed(readDismissed()),
@@ -338,6 +342,12 @@ function App() {
     }
   }
 
+  const markSeen = useCallback((id, message) => setSeen((current) => {
+    if ((current[id] || 0) >= message) return current
+    const next = { ...current, [id]: message }
+    store('local-loop-seen', next)
+    return next
+  }), [])
   const openChat = (id) => { setLastChatEventId(id); setChatEventId(id) }
   const keepUnsent = (id, text) => {
     setDrafts((current) => ({ ...current, [id]: [text, current[id]].filter(Boolean).join('\n').slice(0, 1000) }))
@@ -559,7 +569,7 @@ function App() {
           <div className="feed">
             {visibleEvents.length ? visibleEvents.map((event, index) => (
               <EventCard key={event.id} event={event} index={index} count={countAttendees(event)} origin={origin}
-                saved={savedIds.has(event.id)} going={goingIds.has(event.id)}
+                saved={savedIds.has(event.id)} going={goingIds.has(event.id)} unread={isUnread(event)}
                 onOpen={() => setDetailEventId(event.id)} onSave={() => toggleSaved(event.id)}
                 onChat={() => (chatEventId === event.id ? setChatEventId(null) : openChat(event.id))} onJoin={() => toggleGoing(event)} />
             )) : <div className="empty-state"><h2>{t(view !== 'saved' ? 'No events here yet' : hasSaved ? 'No saved events match' : 'No saved events yet')}</h2><p>{view !== 'saved' && place && filter === 'All' && !search.trim() ? t('Nothing within {km} km yet. Be the first to create one!', { km: NEAR_KM }) : view === 'saved' && !hasSaved ? t('Save an event to keep it here for later.') : search.trim() ? t('Nothing matches "{q}". Try another word or filter.', { q: search.trim() }) : t('Try another filter.')}</p>{view !== 'saved' && place && <button className="empty-all" type="button" onClick={() => choosePlace(null)}>{t('Show all areas')}</button>}</div>}
@@ -591,12 +601,12 @@ function App() {
           if (joinedEvents.length === 0) showToast(t('Join an event to open its group chat'))
           else if (joinedEvents.length === 1) setChatEventId(joinedEvents[0].id)
           else setChatListOpen(true)
-        }}><MessageCircle /><span>{t('Chats')}</span></button>
+        }}><MessageCircle />{unreadCount > 0 && <b className="unread-dot" aria-label={t('{n} chats with new messages', { n: unreadCount })}>{unreadCount}</b>}<span>{t('Chats')}</span></button>
         <button className="bottom-tab" type="button" onClick={() => { const open = !profileOpen; closePanels(); setProfileOpen(open) }}><UserRound /><span>{t('Profile')}</span></button>
       </nav>
 
       {chatListOpen && (
-        <ChatList events={joinedEvents} chats={chatMessages} countAttendees={countAttendees}
+        <ChatList events={[...joinedEvents].sort((a, b) => isUnread(b) - isUnread(a))} isUnread={isUnread} chats={chatMessages} countAttendees={countAttendees}
           onOpen={(id) => { setChatListOpen(false); openChat(id) }} onClose={() => setChatListOpen(false)} />
       )}
 
@@ -629,7 +639,7 @@ function App() {
       {activeChatEvent?.remote && (
         <LiveChat key={chatEventId} event={activeChatEvent} session={server.session} call={server.call} count={countAttendees(activeChatEvent)}
           draft={drafts[chatEventId] || ''} onDraft={(text) => setDrafts((current) => ({ ...current, [activeChatEvent.id]: text }))}
-          onUnsent={(text) => keepUnsent(activeChatEvent.id, text)}
+          onSeen={markSeen} onUnsent={(text) => keepUnsent(activeChatEvent.id, text)}
           onClose={() => setChatEventId(null)} onOpenDetail={() => { setDetailEventId(chatEventId); setChatEventId(null) }} />
       )}
       {activeChatEvent && !activeChatEvent.remote && (
