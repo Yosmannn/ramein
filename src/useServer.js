@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, request } from './api.js'
 import { fromServer, toServer } from './remote.js'
-import { readRemoteEvents, readSession, store } from './storage.js'
+import { readRemoteEvents, readSession, readSignOuts, store } from './storage.js'
 
 // Akun dan acara yang tersimpan di server. Salinan terakhir disimpan supaya tetap tampil saat offline.
 export function useServer({ onSignedOut }) {
@@ -77,6 +77,19 @@ export function useServer({ onSignedOut }) {
     setEvents((list) => [event, ...list.filter((item) => item.id !== event.id)])
     return event
   }
+  // Keluar akun saat offline: tokennya sudah dilupakan HP ini, tapi baru dimatikan di server begitu tersambung
+  useEffect(() => {
+    const finish = async () => {
+      for (const old of readSignOuts()) {
+        const done = await request('POST', '/auth/logout', { token: old }).then(() => true, (error) => error.status === 401)
+        if (done) store('local-loop-signouts', readSignOuts().filter((item) => item !== old))
+      }
+    }
+    finish()
+    window.addEventListener('online', finish)
+    return () => window.removeEventListener('online', finish)
+  }, [])
+
   const path = (id) => `/events/${-id}`
   const drop = useCallback((id) => {
     changes.current += 1
@@ -108,6 +121,7 @@ export function useServer({ onSignedOut }) {
       // token di HP ini tetap dilupakan walau servernya tidak terjangkau
       const sent = await call('POST', everywhere ? '/auth/logout-all' : '/auth/logout').then(() => true, (error) => error.status === 401)
       if (everywhere && !sent) return false
+      if (!sent && current.current) store('local-loop-signouts', [...readSignOuts(), current.current])
       changeSession(null)
       return true
     },

@@ -207,7 +207,8 @@ function App() {
       return true
     } catch (error) {
       if (error.status === 404 && id) forget(id)
-      if (error.status !== 401) serverProblem(error)
+      if (error.status === 401) setSignIn({ reason: t('Your session ended. Please sign in again.') })
+      else serverProblem(error)
       return false
     } finally {
       working.current = false
@@ -373,6 +374,8 @@ function App() {
     if (signIn) setSignIn(null)
     else if (placeOpen) setPlaceOpen(false)
     else if (sheetOpen) askCloseSheet()
+    // obrolan yang dibuka dari detail kembali ke detailnya, sama seperti panah di obrolan
+    else if (chatEventId !== null && detailEventId !== null) setChatEventId(null)
     else if (panelOpen) closePanels()
     else if (mapOpen && !wideScreen) setMapOpen(false)
     else setView('discover')
