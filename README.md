@@ -41,7 +41,7 @@ Lalu buka http://localhost:5173.
 
 ## Tes otomatis
 
-62 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
+65 tes [Playwright](https://playwright.dev) menjalankan Ramein di browser berukuran HP: membuat dan mengubah acara, chat, link acara, data rusak, dan tombol Kembali. GitHub menjalankannya di setiap Pull Request.
 
 ```bash
 npx playwright install chromium   # sekali saja
@@ -72,6 +72,7 @@ Folder `server/` berisi API Node.js + PostgreSQL. Aplikasi belum memakainya.
 | `GET /events` | Acara yang belum selesai, terdekat dulu |
 | `GET /events/:id` | Satu acara |
 | `POST /events` | Membuat acara (harus masuk) |
+| `POST /events/:id/reports` | Melaporkan acara. Setelah 3 orang berbeda melapor, acaranya disembunyikan dari umum |
 | `PUT`, `DELETE /events/:id` | Mengubah dan menghapus acara (khusus penyelenggara) |
 | `POST`, `DELETE /events/:id/join` | Ikut dan keluar acara (harus masuk) |
 | `GET /events/:id/participants` | Nama peserta (harus masuk) |
@@ -92,7 +93,17 @@ npm test               # memakai database sementara, bukan Neon
 
 Server ini dipasang di Vercel sebagai proyek kedua dengan Root Directory `server` (lihat `server/vercel.json`). Percobaan login dibatasi 10 kali per email dalam 15 menit.
 
-Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, `005_percobaan.sql`, `006_rincian_acara.sql`, `007_google.sql`, `008_dibaca.sql`, lalu `009_kategori_game.sql`. `002_contoh.sql` hanya untuk latihan.
+Tabelnya ada di `server/db/`: jalankan `001_tabel.sql`, `003_sesi.sql`, `004_chat.sql`, `005_percobaan.sql`, `006_rincian_acara.sql`, `007_google.sql`, `008_dibaca.sql`, `009_kategori_game.sql`, lalu `010_laporan.sql`. `002_contoh.sql` hanya untuk latihan.
+
+### Memeriksa laporan
+
+Belum ada halaman admin. Lihat laporan yang belum diperiksa di Neon:
+
+```sql
+SELECT event_id, event_title, host_name, reason, note, created_at FROM reports WHERE status = 'open' ORDER BY event_id, id;
+```
+
+Kalau laporannya tidak terbukti, tampilkan lagi acaranya dengan `UPDATE reports SET status = 'dismissed' WHERE event_id = ...`. Kalau terbukti, hapus acaranya.
 
 ## Monitoring (opsional)
 
@@ -109,7 +120,7 @@ Yang tidak dikirim: nama, foto, judul acara, isi obrolan, dan teks lokasi. Cooki
 - Acara yang dibuat tanpa akun hanya tersimpan di browser itu. Acara contoh dan obrolannya juga tidak terlihat oleh orang lain.
 - Belum ada lupa password, konfirmasi email, pemberitahuan pesan baru saat aplikasi ditutup, dan foto unggahan untuk acara di server.
 - Acara contoh dan jumlah peserta adalah data tiruan. Jarak dihitung garis lurus dari posisi atau daerah yang dipilih.
-- Tombol Report hanya menampilkan pesan, dan lampiran obrolan hanya menyimpan nama file.
+- Lampiran obrolan hanya menyimpan nama file.
 - Saran lokasi khusus Indonesia. Tempat populer di Jakarta, semua kecamatan di Indonesia, dan kelurahan di Jabodetabek tersedia tanpa server, termasuk koreksi salah ketik ("jakr" menjadi Jakarta) dan singkatan ("mlg" menjadi Malang); tempat lain dicari lewat server Photon, jadi teks yang diketik dikirim ke sana.
 - Kalau Photon sedang mati, lokasi di luar daftar bawaan diketik manual dan tidak muncul di peta.
 - Foto dan peta membutuhkan internet.

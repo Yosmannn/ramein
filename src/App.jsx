@@ -15,6 +15,7 @@ import LanguageToggle from './LanguageToggle.jsx'
 import { getMessages } from './messages.js'
 import { track } from './monitoring.js'
 import { expandShortForms } from './places.js'
+import ReportSheet from './ReportSheet.jsx'
 import PlaceSheet from './PlaceSheet.jsx'
 import { findMe } from './location.js'
 import ProfilePanel from './ProfilePanel.jsx'
@@ -48,6 +49,7 @@ function App() {
   // lokasi yang dipilih pengguna; kosong berarti semua daerah
   const [place, setPlace] = useState(readPlace)
   const [placeOpen, setPlaceOpen] = useState(false)
+  const [reporting, setReporting] = useState(null) // acara yang sedang dilaporkan
   const [sortBy, setSortBy] = useState(place ? 'near' : 'soon')
   const origin = place?.coords
   const placeName = !place ? t('All areas') : place.near ? t('Near me') : place.label
@@ -120,6 +122,8 @@ function App() {
   const toastTimer = useRef()
   const signInRef = useRef(null)
   signInRef.current = signIn
+  const reportingRef = useRef(null)
+  reportingRef.current = reporting
 
   const persist = (key, value) => {
     if (store(key, value)) return
@@ -143,6 +147,7 @@ function App() {
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') {
         if (signInRef.current) { setSignIn(null); return }
+        if (reportingRef.current) { setReporting(null); return }
         setPlaceOpen(false)
         setProfileOpen(false)
         askCloseSheet()
@@ -286,6 +291,19 @@ function App() {
     setDetailEventId(event.id)
     showToast(t('You’re in! {name} can see that you joined.', { name: updated.from || t('The host') }))
   }, event.id)
+  const askReport = (event) => {
+    if (server.session) setReporting(event)
+    else setSignIn({ reason: t('Sign in to report this event.'), then: () => setReporting(event) })
+  }
+  const sendReport = (report) => withServer(async () => {
+    const event = reporting
+    await server.report(event.id, report)
+    track('event_reported', { reason: report.reason })
+    setReporting(null)
+    // yang melapor tidak perlu melihat acaranya lagi, kecuali kalau dia pesertanya
+    if (!goingIds.has(event.id)) forget(event.id)
+    showToast(t('Thank you. Your report was sent.'))
+  }, reporting?.id)
   const toggleGoing = (event) => {
     const isGoing = goingIds.has(event.id)
     // diperiksa sebelum meminta masuk, supaya orang tidak mendaftar sia-sia
@@ -370,7 +388,7 @@ function App() {
     setDetailEventId(null)
   }
   // Tombol Kembali di HP menutup panel yang terbuka, bukan langsung keluar dari aplikasi
-  const layerOpen = signIn !== null || placeOpen || sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
+  const layerOpen = signIn !== null || placeOpen || reporting !== null || sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
   const openLinkRef = useRef(() => false)
   openLinkRef.current = openLink
   const goBack = useRef(() => {})
@@ -383,6 +401,7 @@ function App() {
     }
     const panelOpen = profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null
     if (signIn) setSignIn(null)
+    else if (reporting) setReporting(null)
     else if (placeOpen) setPlaceOpen(false)
     else if (sheetOpen) askCloseSheet()
     // obrolan yang dibuka dari detail kembali ke detailnya, sama seperti panah di obrolan
@@ -529,7 +548,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar" inert={sheetOpen || placeOpen || signIn !== null}>
+      <header className="topbar" inert={sheetOpen || placeOpen || reporting !== null || signIn !== null}>
         <button className="brand" type="button" onClick={() => goTo('discover')}><span className="brand-mark"><Radar /></span><span>Ramein</span></button>
         <nav className="main-nav" aria-label={t('Primary navigation')}>
           <button className={`nav-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => setView('discover')}><Compass /><span>{t('Discover')}</span></button>
@@ -539,7 +558,7 @@ function App() {
         <button className="profile-button" type="button" aria-label={t('Open profile')} onClick={() => setProfileOpen((open) => !open)}><img src={profile.photo} alt="Profile" /></button>
       </header>
 
-      <main inert={sheetOpen || placeOpen || signIn !== null}>
+      <main inert={sheetOpen || placeOpen || reporting !== null || signIn !== null}>
         {isOffline && <div className="offline-banner" role="status"><WifiOff /> {t('You’re offline. Data is saved on this device; location suggestions are limited.')}</div>}
         {!isOffline && server.unreachable && <div className="offline-banner" role="status"><WifiOff /> {t('Events from others could not be refreshed. Ramein will try again.')}</div>}
         {reminders.length > 0 && (
@@ -592,7 +611,7 @@ function App() {
         </section>
       </main>
 
-      <nav className="bottom-nav" inert={sheetOpen || placeOpen || signIn !== null} aria-label={t('Mobile navigation')}>
+      <nav className="bottom-nav" inert={sheetOpen || placeOpen || reporting !== null || signIn !== null} aria-label={t('Mobile navigation')}>
         <button className={`bottom-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => goTo('discover')}><Compass /><span>{t('Explore')}</span></button>
         <button className={`bottom-tab ${view === 'saved' ? 'active' : ''}`} type="button" onClick={() => goTo('saved')}><Bookmark /><span>{t('Saved')}</span></button>
         <button className="bottom-create" type="button" aria-label={t('Create event')} onClick={openCreate}><Plus /></button>
@@ -630,7 +649,7 @@ function App() {
           onChat={() => (goingIds.has(detailEvent.id) ? openChat(detailEvent.id) : showToast(t('Join this event to open the group chat')))}
           onJoin={() => toggleGoing(detailEvent)} onSave={() => { if (!detailEvent.remote) keepLinkEvent(detailEvent); toggleSaved(detailEvent.id) }}
           onEdit={() => openEdit(detailEvent.id)} onDelete={() => deleteEvent(detailEvent)}
-          onShare={() => shareEvent(detailEvent)} onReport={() => showToast(t('Report submitted'))} />
+          onShare={() => shareEvent(detailEvent)} onReport={() => askReport(detailEvent)} />
       )}
 
       {(chatEventId !== null || chatListOpen || detailEventId !== null) && (
@@ -651,6 +670,7 @@ function App() {
           onClose={() => setChatEventId(null)} onOpenDetail={() => { setDetailEventId(chatEventId); setChatEventId(null) }} onNotice={showToast} />
       )}
 
+      {reporting && <ReportSheet event={reporting} onSubmit={sendReport} onClose={() => setReporting(null)} />}
       {placeOpen && <PlaceSheet place={place} onChoose={choosePlace} onClose={() => setPlaceOpen(false)} />}
       {signIn && <AccountSheet reason={signIn.reason} lang={lang} name={profile.name === defaultProfile.name ? '' : profile.name} onSubmit={finishSignIn} onClose={() => setSignIn(null)} />}
       {toast && <div className="toast show" role="status">{toast}</div>}

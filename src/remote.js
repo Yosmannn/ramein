@@ -9,6 +9,7 @@ export function fromServer(event) {
     id: -event.id,
     remote: true,
     mine: event.mine,
+    hidden: event.hidden ?? false,
     joinedByMe: event.joined_by_me,
     lastMessage: event.last_message ?? null,
     lastRead: event.last_read_id ?? 0,

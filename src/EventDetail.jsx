@@ -34,6 +34,7 @@ function EventDetail({ event, known, count, going, place, profile, call, onClose
         <div className="detail-organizer"><div className="detail-faces"><span>{isStarter(event.id) ? 'M' : hostInitial}</span></div><div><strong>{t('Hosted by {name}', { name: isStarter(event.id) ? 'Maya' : event.from || t('you') })}</strong><span>{t('Community organizer')}</span></div></div>
         <div className="detail-attendees"><strong>{count}{event.capacity ? ` / ${event.capacity}` : ''} {t('people')}</strong><div className="detail-faces">{isStarter(event.id) ? <><span>M</span><span>L</span><span>J</span></> : listed && people.length ? people.slice(0, 5).map((person) => <span key={person.id}>{initial(person.name)}</span>) : <>{event.from && <span>{hostInitial}</span>}{going && <span>{myInitial}</span>}</>}</div></div>
         {listed && people.length > 1 && <p className="detail-people">{people.map((person) => person.name).join(', ')}</p>}
+        {event.hidden && <p className="detail-hidden" role="note">{t('This event is hidden from the public because several people reported it. Ramein will review it.')}</p>}
         <div className="detail-actions">
           <button className="detail-chat" type="button" onClick={onChat}><MessageCircle /> {t('Chat')}</button>
           {!ended && !(isHost(event) && going) && <button className={`detail-going ${going ? 'going' : ''}`} type="button" onClick={onJoin}>{going ? t('Leave event') : t(event.capacity && count >= event.capacity ? 'Event full' : 'Join in!')}</button>}
@@ -59,7 +60,7 @@ function EventDetail({ event, known, count, going, place, profile, call, onClose
             <button type="button" className="danger" onClick={onDelete}><Trash2 /> {t('Delete')}</button>
           </div>
         )}
-        <div className="detail-secondary-actions"><button type="button" onClick={onShare}><Share2 /> {t('Share')}</button>{!event.remote && !isHost(event) && <button type="button" onClick={onReport}><Flag /> {t('Report')}</button>}</div>
+        <div className="detail-secondary-actions"><button type="button" onClick={onShare}><Share2 /> {t('Share')}</button>{event.remote && !isHost(event) && <button type="button" onClick={onReport}><Flag /> {t('Report')}</button>}</div>
       </div>
     </aside>
   )

@@ -13,7 +13,7 @@ export async function createGoogle(clientId = 'ramein-tes') {
 
 // PostgreSQL sementara di memori: tes tidak pernah menyentuh database Neon
 export async function startServer(db = new PGlite(), options = {}) {
-  if (!options.shared) for (const file of ['001_tabel.sql', '003_sesi.sql', '004_chat.sql', '005_percobaan.sql', '006_rincian_acara.sql', '007_google.sql', '008_dibaca.sql', '009_kategori_game.sql']) {
+  if (!options.shared) for (const file of ['001_tabel.sql', '003_sesi.sql', '004_chat.sql', '005_percobaan.sql', '006_rincian_acara.sql', '007_google.sql', '008_dibaca.sql', '009_kategori_game.sql', '010_laporan.sql']) {
     await (db.exec ?? db.query).call(db, await readFile(new URL(`../db/${file}`, import.meta.url), 'utf8'))
   }
   const server = createServer(db, options)

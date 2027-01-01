@@ -20,6 +20,12 @@ export function category(value) {
   return value
 }
 
+const REASONS = ['scam', 'danger', 'offensive', 'spam', 'other']
+export function reportReason(value) {
+  if (!REASONS.includes(value)) fail('Pilih alasan laporannya.')
+  return value
+}
+
 // Lokasi yang diketik manual tidak punya koordinat. Kalau ada, harus lengkap dua-duanya.
 export function coordinates(lat, lng) {
   if (lat == null && lng == null) return [null, null]
