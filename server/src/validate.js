@@ -12,6 +12,22 @@ export function text(value, label, max) {
   return clean
 }
 
+export const optionalText = (value, label, max) => (value === undefined || value === null || value === '' ? '' : text(value, label, max))
+
+const CATEGORIES = ['Outdoors', 'Fitness', 'Arts', 'Food', 'Social']
+export function category(value) {
+  if (!CATEGORIES.includes(value)) fail('Kategori tidak dikenal.')
+  return value
+}
+
+// Lokasi yang diketik manual tidak punya koordinat. Kalau ada, harus lengkap dua-duanya.
+export function coordinates(lat, lng) {
+  if (lat == null && lng == null) return [null, null]
+  const valid = typeof lat === 'number' && typeof lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+  if (!valid) fail('Titik lokasi tidak valid.')
+  return [lat, lng]
+}
+
 // huruf besar kecil disamakan, supaya Sari@... dan sari@... tidak jadi dua akun
 export function email(value) {
   const clean = text(value, 'Email', 254).toLowerCase()

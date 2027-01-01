@@ -11,10 +11,13 @@ async function mockNetwork(context) {
 
 // Setiap tes gagal kalau ada error JavaScript, walau tampilannya terlihat benar
 export const test = base.extend({
-  page: async ({ page, context }, run) => {
+  // true: acara dan akun memakai server Ramein sungguhan di port 4100. false: server dianggap kosong.
+  realServer: [false, { option: true }],
+  page: async ({ page, context, realServer }, run) => {
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     await mockNetwork(context)
+    if (!realServer) await context.route('http://localhost:4100/**', (route) => route.fulfill({ json: [], headers: { 'Access-Control-Allow-Origin': '*' } }))
     await run(page)
     expect(errors, 'error JavaScript').toEqual([])
   },

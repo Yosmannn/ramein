@@ -24,7 +24,7 @@ function Welcome({ invite, lang, setLang, onDone }) {
         <input name="name" type="text" maxLength={30} placeholder={t('Your name')} aria-label={t('Your name')} autoFocus required />
         <PhotoInput hint={t('If empty, the default photo is used.')} />
         <button className="welcome-start" type="submit">{t('Get started')}</button>
-        <small>{t('Your data stays on this device.')}{monitoringEnabled && ` ${t('Only technical data (speed, errors, features used) is sent to New Relic.')}`}</small>
+        <small>{t('You can look around without an account.')}{monitoringEnabled && ` ${t('Only technical data (speed, errors, features used) is sent to New Relic.')}`}</small>
       </form>
     </div>
   )

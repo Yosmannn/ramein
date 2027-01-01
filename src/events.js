@@ -12,7 +12,7 @@ const starterEvents = [
   { id: 4, title: 'Saturday night street food market', category: 'Food', time: 'Sat, 5:00 PM', location: 'Blok M, Jakarta Selatan', attendees: 24, lat: -6.2444, lng: 106.7991, capacity: 30, image: 'https://images.unsplash.com/photo-1552538962-40822613a09d?auto=format&fit=crop&w=800&q=75' },
 ]
 
-export const isStarter = (id) => id <= 4
+export const isStarter = (id) => id >= 1 && id <= 4
 // acara bawaan dan acara dari link bukan milik pengguna ini
 export const isHost = (event) => !isStarter(event.id) && !event.from // from: nama pengirim, hanya ada di acara dari link
 

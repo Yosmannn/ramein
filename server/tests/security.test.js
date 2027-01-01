@@ -45,6 +45,8 @@ test('browser hanya boleh memakai server dari alamat Ramein', async () => {
   }
   assert.deepEqual(await ask('https://ramein.test', 'GET'), [200, 'https://ramein.test'])
   assert.deepEqual(await ask('https://ramein.test', 'OPTIONS'), [204, 'https://ramein.test'])
+  const allowed = await fetch(`${server.url}/events/1`, { method: 'OPTIONS', headers: { Origin: 'https://ramein.test' } })
+  assert.match(allowed.headers.get('access-control-allow-methods'), /PUT.*DELETE/)
   assert.deepEqual(await ask('https://jahat.test', 'GET'), [200, null])
 })
 

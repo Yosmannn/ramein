@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Bookmark, ChevronDown, Compass, Map, MessageCircle, Plus, Radar, Search, SlidersHorizontal, UserRound, WifiOff } from 'lucide-react'
+import AccountSheet from './AccountSheet.jsx'
 import ChatList from './ChatList.jsx'
 import ChatPanel from './ChatPanel.jsx'
 import ErrorBoundary from './ErrorBoundary.jsx'
@@ -17,6 +18,7 @@ import ProfilePanel from './ProfilePanel.jsx'
 import { findReminders, reminderKey } from './reminder.js'
 import { eventUrl, takeSharedEvent } from './share.js'
 import { defaultProfile, readChats, readDismissed, readIds, readLanguage, readLastChat, readProfile, readVotes, store } from './storage.js'
+import { useServer } from './useServer.js'
 import Welcome from './Welcome.jsx'
 import '../styles.css'
 
@@ -26,9 +28,16 @@ const EventMap = lazy(() => import('./EventMap.jsx'))
 const firstLink = takeSharedEvent()
 
 function App() {
-  const [events, setEvents] = useState(loadEvents)
+  // Dua sumber acara: yang hanya ada di HP ini (termasuk contoh), dan yang terbit di server
+  const [localEvents, setLocalEvents] = useState(loadEvents)
+  const server = useServer({ onSignedOut: () => showToast(t('Your session ended. Please sign in again.')) })
+  const events = [...server.events, ...localEvents]
   const [savedIds, setSavedIds] = useState(() => readIds('local-loop-saved'))
-  const [goingIds, setGoingIds] = useState(() => readIds('local-loop-going'))
+  const [localGoing, setLocalGoing] = useState(() => readIds('local-loop-going'))
+  const goingIds = new Set([...localGoing, ...server.events.filter((event) => event.joinedByMe).map((event) => event.id)])
+  // alasan diminta masuk, dan apa yang dilanjutkan setelahnya
+  const [signIn, setSignIn] = useState(null)
+  const working = useRef(false)
   const [chatMessages, setChatMessages] = useState(readChats)
   const [filter, setFilter] = useState('All')
   const [search, setSearch] = useState('')
@@ -79,15 +88,16 @@ function App() {
   const [planVotes, setPlanVotes] = useState(readVotes)
   const [dismissed, setDismissed] = useState(readDismissed)
   const joinedEvents = events.filter((event) => goingIds.has(event.id))
+  const chatEvents = joinedEvents.filter((event) => !event.remote) // obrolan acara di server menyusul
   const reminders = findReminders(joinedEvents, getStart, dismissed)
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine)
   const [toast, setToast] = useState('')
   // ikuti perubahan dari tab lain, supaya tab ini tidak menimpanya dengan data lama
   useEffect(() => {
     const reload = {
-      'local-loop-events': () => setEvents(loadEvents()),
+      'local-loop-events': () => setLocalEvents(loadEvents()),
       'local-loop-saved': () => setSavedIds(readIds('local-loop-saved')),
-      'local-loop-going': () => setGoingIds(readIds('local-loop-going')),
+      'local-loop-going': () => setLocalGoing(readIds('local-loop-going')),
       'local-loop-chats': () => setChatMessages(readChats()),
       'local-loop-votes': () => setPlanVotes(readVotes()),
       'local-loop-reminders': () => setDismissed(readDismissed()),
@@ -98,15 +108,17 @@ function App() {
     return () => window.removeEventListener('storage', onStorage)
   }, [])
   const toastTimer = useRef()
+  const signInRef = useRef(null)
+  signInRef.current = signIn
 
   const persist = (key, value) => {
     if (store(key, value)) return
     track('storage_full', { key })
     showToast(t('Storage is full. The latest change was not saved.'))
   }
-  useEffect(() => persist('local-loop-events', events), [events])
+  useEffect(() => persist('local-loop-events', localEvents), [localEvents])
   useEffect(() => persist('local-loop-saved', [...savedIds]), [savedIds])
-  useEffect(() => persist('local-loop-going', [...goingIds]), [goingIds])
+  useEffect(() => persist('local-loop-going', [...localGoing]), [localGoing])
   useEffect(() => persist('local-loop-reminders', dismissed), [dismissed])
   useEffect(() => {
     if (lastChatEventId !== null) persist('local-loop-last-chat', lastChatEventId)
@@ -120,6 +132,7 @@ function App() {
   useEffect(() => {
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') {
+        if (signInRef.current) { setSignIn(null); return }
         setProfileOpen(false)
         askCloseSheet()
         setChatListOpen(false)
@@ -173,7 +186,32 @@ function App() {
   const activeChatEvent = events.find((event) => event.id === chatEventId)
 
   const keepLinkEvent = (event) => {
-    setEvents((current) => (current.some((item) => item.id === event.id) ? current : [event, ...current]))
+    setLocalEvents((current) => (current.some((item) => item.id === event.id) ? current : [event, ...current]))
+  }
+  const serverProblem = (error) => showToast(error.status === 0 ? t('Ramein’s server can’t be reached. Check your connection.')
+    : error.status === 404 ? t('This event is no longer available.') : error.message || t('Something went wrong. Try again.'))
+  // satu permintaan ke server dalam satu waktu, supaya ketukan ganda tidak terkirim dua kali
+  const withServer = async (work) => {
+    if (working.current) return false
+    working.current = true
+    try {
+      await work()
+      return true
+    } catch (error) {
+      if (error.status !== 401) serverProblem(error)
+      return false
+    } finally {
+      working.current = false
+    }
+  }
+  const openRemote = async (id) => {
+    track('link_opened', { remote: true })
+    try {
+      const event = await server.find(id)
+      closePanels()
+      setLinkEvent(event)
+      setDetailEventId(id)
+    } catch (error) { serverProblem(error) }
   }
   const openLink = (shared) => {
     if (shared === undefined) return false
@@ -181,12 +219,13 @@ function App() {
       showToast(t('This event link is incomplete. Ask for the link again.'))
       return true
     }
+    if (shared.remote) { openRemote(shared.id); return true }
     const known = events.find((event) => event.id === shared.id)
     const incoming = { ...shared, image: categoryImage(shared.category) }
     if (!known) setLinkEvent(incoming)
     // penyelenggara mengubah acaranya lalu membagikan link baru
     else if (known.from && shared.rev > known.rev) {
-      setEvents((current) => current.map((event) => (event.id === shared.id ? incoming : event)))
+      setLocalEvents((current) => current.map((event) => (event.id === shared.id ? incoming : event)))
       showToast(t('Event details were updated'))
     }
     closePanels()
@@ -210,8 +249,18 @@ function App() {
     })
   }
 
+  const joinRemote = (event) => withServer(async () => {
+    const updated = await server.join(event.id)
+    track('event_joined', { category: event.category, remote: true })
+    setDetailEventId(event.id)
+    showToast(t('You’re in! {name} can see that you joined.', { name: updated.from || t('The host') }))
+  })
   const toggleGoing = (event) => {
     const isGoing = goingIds.has(event.id)
+    if (event.remote && !isGoing && !server.session) {
+      setSignIn({ reason: t('Sign in to join {title}.', { title: event.title }), then: () => joinRemote(event) })
+      return
+    }
     if (isGoing && !window.confirm(t('Leave {title}?', { title: event.title }))) return
 
     if (!isGoing && isPast(event)) {
@@ -223,7 +272,13 @@ function App() {
       return
     }
 
-    const next = new Set(goingIds)
+    if (event.remote) {
+      if (!isGoing) joinRemote(event)
+      else withServer(async () => { await server.leave(event.id); setDetailEventId(null); showToast(t('You left this event')) })
+      return
+    }
+
+    const next = new Set(localGoing)
     if (isGoing) {
       next.delete(event.id)
       if (chatEventId === event.id) setChatEventId(null)
@@ -238,7 +293,7 @@ function App() {
       setChatEventId(event.id)
       showToast(t('You’re interested! Check-in details will follow.'))
     }
-    setGoingIds(next)
+    setLocalGoing(next)
   }
 
   const shareEvent = async (event) => {
@@ -262,6 +317,8 @@ function App() {
   }
 
   const editingEvent = events.find((event) => event.id === editingId)
+  // acara baru terbit di server kalau sudah masuk; acara lama tetap di tempat asalnya
+  const online = editingEvent ? Boolean(editingEvent.remote) : Boolean(server.session)
 
   const closePanels = () => {
     setMapOpen(false)
@@ -271,7 +328,7 @@ function App() {
     setDetailEventId(null)
   }
   // Tombol Kembali di HP menutup panel yang terbuka, bukan langsung keluar dari aplikasi
-  const layerOpen = sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
+  const layerOpen = signIn !== null || sheetOpen || profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null || (mapOpen && !wideScreen) || view === 'saved'
   const openLinkRef = useRef(() => false)
   openLinkRef.current = openLink
   const goBack = useRef(() => {})
@@ -283,7 +340,8 @@ function App() {
       return
     }
     const panelOpen = profileOpen || chatListOpen || chatEventId !== null || detailEventId !== null
-    if (sheetOpen) askCloseSheet()
+    if (signIn) setSignIn(null)
+    else if (sheetOpen) askCloseSheet()
     else if (panelOpen) closePanels()
     else if (mapOpen && !wideScreen) setMapOpen(false)
     else setView('discover')
@@ -332,10 +390,14 @@ function App() {
 
   const deleteEvent = (target) => {
     if (!window.confirm(t('Delete {title}? This cannot be undone.', { title: target.title }))) return
+    if (target.remote) {
+      withServer(async () => { await server.remove(target.id); setDetailEventId(null); showToast(t('Event deleted')) })
+      return
+    }
     const without = (ids) => new Set([...ids].filter((id) => id !== target.id))
-    setEvents((current) => current.filter((event) => event.id !== target.id))
+    setLocalEvents((current) => current.filter((event) => event.id !== target.id))
     setSavedIds(without)
-    setGoingIds(without)
+    setLocalGoing(without)
     setChatMessages((current) => Object.fromEntries(Object.entries(current).filter(([id]) => Number(id) !== target.id)))
     if (lastChatEventId === target.id) setLastChatEventId(null)
     setChatEventId(null)
@@ -343,25 +405,57 @@ function App() {
     showToast(t('Event deleted'))
   }
 
-  const saveEvent = (values) => {
-    if (editingEvent) {
-      setEvents((current) => current.map((item) => (item.id === editingEvent.id ? { ...item, ...values, rev: Date.now() } : item)))
-      closeSheet()
-      showToast(t('Event updated'))
-      return
-    }
-
-    const id = Date.now()
-    setGoingIds((current) => new Set(current).add(id))
-    setEvents((current) => [{ id, attendees: 0, ...values }, ...current])
+  const showNewEvent = (values) => {
     setSheetOpen(false)
     // bersihkan filter supaya acara baru pasti terlihat
     setFilter('All')
     setSearch('')
     setArea('')
     goTo('discover')
-    track('event_created', { category: values.category, hasCoordinates: Boolean(values.lat && values.lng), hasPhoto: values.image.startsWith('data:') })
-    showToast(t('Your event is live'))
+    track('event_created', { category: values.category, hasCoordinates: Boolean(values.lat && values.lng), hasPhoto: values.image.startsWith('data:'), remote: online })
+  }
+  // true kalau tersimpan; kalau tidak, formulirnya tetap terbuka
+  const saveEvent = async (values) => {
+    if (online) {
+      return withServer(async () => {
+        if (editingEvent) {
+          await server.update(editingEvent.id, values)
+          closeSheet()
+          showToast(t('Event updated'))
+          return
+        }
+        await server.create(values)
+        showNewEvent(values)
+        showToast(t('Published! Everyone on Ramein can see it.'))
+      })
+    }
+    if (editingEvent) {
+      setLocalEvents((current) => current.map((item) => (item.id === editingEvent.id ? { ...item, ...values, rev: Date.now() } : item)))
+      closeSheet()
+      showToast(t('Event updated'))
+      return true
+    }
+
+    const id = Date.now()
+    setLocalGoing((current) => new Set(current).add(id))
+    setLocalEvents((current) => [{ id, attendees: 0, ...values }, ...current])
+    showNewEvent(values)
+    showToast(t('Saved on this phone'))
+    return true
+  }
+
+  const finishSignIn = async (mode, data) => {
+    await server.signIn(mode, data)
+    track('signed_in', { mode })
+    const { then } = signIn
+    setSignIn(null)
+    showToast(t('You’re signed in'))
+    then?.()
+  }
+  const signOut = async (everywhere) => {
+    if (!window.confirm(t(everywhere ? 'Sign out on every phone that uses this account?' : 'Sign out of this account on this phone?'))) return
+    const done = await server.signOut(everywhere)
+    showToast(t(done ? 'You’re signed out' : 'Ramein’s server can’t be reached. Check your connection.'))
   }
 
   // acara dari link belum tentu ada di daftar
@@ -370,7 +464,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar" inert={sheetOpen}>
+      <header className="topbar" inert={sheetOpen || signIn !== null}>
         <button className="brand" type="button" onClick={() => goTo('discover')}><span className="brand-mark"><Radar /></span><span>Ramein</span></button>
         <nav className="main-nav" aria-label={t('Primary navigation')}>
           <button className={`nav-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => setView('discover')}><Compass /><span>{t('Discover')}</span></button>
@@ -380,8 +474,9 @@ function App() {
         <button className="profile-button" type="button" aria-label={t('Open profile')} onClick={() => setProfileOpen((open) => !open)}><img src={profile.photo} alt="Profile" /></button>
       </header>
 
-      <main inert={sheetOpen}>
+      <main inert={sheetOpen || signIn !== null}>
         {isOffline && <div className="offline-banner" role="status"><WifiOff /> {t('You’re offline. Data is saved on this device; location suggestions are limited.')}</div>}
+        {!isOffline && server.unreachable && <div className="offline-banner" role="status"><WifiOff /> {t('Events from others could not be refreshed. Ramein will try again.')}</div>}
         {reminders.length > 0 && (
           <EventReminder reminder={reminders[0]} others={reminders.length - 1} time={getTimeLabel(reminders[0].event)}
             onOpen={() => { track('reminder_opened', { started: reminders[0].started }); setDetailEventId(reminders[0].event.id) }}
@@ -432,33 +527,34 @@ function App() {
         </section>
       </main>
 
-      <nav className="bottom-nav" inert={sheetOpen} aria-label={t('Mobile navigation')}>
+      <nav className="bottom-nav" inert={sheetOpen || signIn !== null} aria-label={t('Mobile navigation')}>
         <button className={`bottom-tab ${view === 'discover' ? 'active' : ''}`} type="button" onClick={() => goTo('discover')}><Compass /><span>{t('Explore')}</span></button>
         <button className={`bottom-tab ${view === 'saved' ? 'active' : ''}`} type="button" onClick={() => goTo('saved')}><Bookmark /><span>{t('Saved')}</span></button>
         <button className="bottom-create" type="button" aria-label={t('Create event')} onClick={openCreate}><Plus /></button>
         <button className="bottom-tab chat-bottom-tab" type="button" onClick={() => {
           if (chatEventId !== null || chatListOpen) { closePanels(); return }
           closePanels()
-          if (joinedEvents.length === 0) showToast(t('Join an event to open its group chat'))
-          else if (joinedEvents.length === 1) setChatEventId(joinedEvents[0].id)
+          if (chatEvents.length === 0) showToast(t(joinedEvents.length ? 'Chat for published events is coming soon' : 'Join an event to open its group chat'))
+          else if (chatEvents.length === 1) setChatEventId(chatEvents[0].id)
           else setChatListOpen(true)
         }}><MessageCircle /><span>{t('Chats')}</span></button>
         <button className="bottom-tab" type="button" onClick={() => { const open = !profileOpen; closePanels(); setProfileOpen(open) }}><UserRound /><span>{t('Profile')}</span></button>
       </nav>
 
       {chatListOpen && (
-        <ChatList events={joinedEvents} chats={chatMessages} countAttendees={countAttendees}
+        <ChatList events={chatEvents} chats={chatMessages} countAttendees={countAttendees}
           onOpen={(id) => { setChatListOpen(false); openChat(id) }} onClose={() => setChatListOpen(false)} />
       )}
 
       {sheetOpen && (
-        <EventForm key={editingId ?? 'new'} event={editingEvent} formChanged={formChanged} onClose={askCloseSheet} onSave={saveEvent} onNotice={showToast} />
+        <EventForm key={editingId ?? 'new'} event={editingEvent} online={online} formChanged={formChanged} onClose={askCloseSheet} onSave={saveEvent} onNotice={showToast}
+          onSignIn={() => setSignIn({ reason: t('Sign in so others can see your event.') })} />
       )}
 
       {profileOpen && (
         <>
           <button className="profile-backdrop" type="button" aria-label={t('Close profile')} onClick={() => setProfileOpen(false)} />
-          <ProfilePanel profile={profile} history={history} joinedCount={goingIds.size} savedCount={savedIds.size} eventCount={events.length}
+          <ProfilePanel account={server.session?.user} onSignIn={() => setSignIn({})} onSignOut={signOut} profile={profile} history={history} joinedCount={goingIds.size} savedCount={savedIds.size} eventCount={events.length}
             onSave={saveProfile} onOpenEvent={(id) => { setProfileOpen(false); setDetailEventId(id) }} onClose={() => setProfileOpen(false)} />
         </>
       )}
@@ -467,7 +563,7 @@ function App() {
         <EventDetail event={detailEvent} known={Boolean(knownDetail)} count={countAttendees(detailEvent)} going={goingIds.has(detailEvent.id)}
           area={area} origin={origin} profile={profile} onClose={() => setDetailEventId(null)}
           onChat={() => (goingIds.has(detailEvent.id) ? openChat(detailEvent.id) : showToast(t('Join this event to open the group chat')))}
-          onJoin={() => toggleGoing(detailEvent)} onSave={() => { keepLinkEvent(detailEvent); toggleSaved(detailEvent.id) }}
+          onJoin={() => toggleGoing(detailEvent)} onSave={() => { if (!detailEvent.remote) keepLinkEvent(detailEvent); toggleSaved(detailEvent.id) }}
           onEdit={() => openEdit(detailEvent.id)} onDelete={() => deleteEvent(detailEvent)}
           onShare={() => shareEvent(detailEvent)} onReport={() => showToast(t('Report submitted'))} />
       )}
@@ -484,6 +580,7 @@ function App() {
           onClose={() => setChatEventId(null)} onOpenDetail={() => { setDetailEventId(chatEventId); setChatEventId(null) }} onNotice={showToast} />
       )}
 
+      {signIn && <AccountSheet reason={signIn.reason} name={profile.name === defaultProfile.name ? '' : profile.name} onSubmit={finishSignIn} onClose={() => setSignIn(null)} />}
       {toast && <div className="toast show" role="status">{toast}</div>}
       {welcome && <Welcome invite={linkEvent} lang={lang} setLang={setLang} onDone={finishWelcome} />}
     </div>

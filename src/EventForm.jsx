@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { categories, categoryImage, getClock } from './events.js'
 import { t } from './i18n.js'
@@ -18,7 +18,9 @@ const explainInvalid = ({ target: field }) => {
 }
 
 // event: acara yang sedang diubah, kosong kalau membuat baru. formChanged dibaca App sebelum menutup formulir.
-function EventForm({ event, formChanged, onClose, onSave, onNotice }) {
+// online: acaranya terbit di server. onSave boleh menunggu server; formulir tetap terbuka kalau gagal.
+function EventForm({ event, online, formChanged, onClose, onSave, onNotice, onSignIn }) {
+  const [busy, setBusy] = useState(false)
   const sheet = useRef(null)
   useEffect(() => {
     formChanged.current = false
@@ -32,8 +34,9 @@ function EventForm({ event, formChanged, onClose, onSave, onNotice }) {
     }
   }, [formChanged])
 
-  const submit = (submitted) => {
+  const submit = async (submitted) => {
     submitted.preventDefault()
+    if (busy) return
     const form = submitted.currentTarget
     const data = new FormData(form)
     const title = data.get('title').trim()
@@ -57,7 +60,9 @@ function EventForm({ event, formChanged, onClose, onSave, onNotice }) {
     const lat = Number(data.get('lat')) || null
     const lng = Number(data.get('lng')) || null
     const timeLabel = new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    onSave({ title, category, location, capacity, description, date: date || '', clock: time, time: `Today, ${timeLabel}`, image, lat, lng })
+    setBusy(true)
+    const saved = await onSave({ title, category, location, capacity, description, date: date || '', clock: time, time: `Today, ${timeLabel}`, image, lat, lng })
+    if (!saved) setBusy(false)
   }
 
   return (
@@ -69,9 +74,12 @@ function EventForm({ event, formChanged, onClose, onSave, onNotice }) {
           <div className="form-row"><label><span>{t('Category')}</span><select name="category" defaultValue={event?.category}>{categories.map((item) => <option key={item} value={item}>{t(item)}</option>)}</select></label><label><span>{t('Time')}</span><input name="time" type="time" defaultValue={event ? getClock(event) : '18:30'} required /></label></div>
           <div className="form-row"><label><span>{t('Date')}</span><input name="date" type="date" onClick={(click) => click.currentTarget.showPicker?.()} onKeyDown={(press) => { if (!['Tab', 'Enter', 'Escape'].includes(press.key)) { press.preventDefault(); press.currentTarget.showPicker?.() } }} min={todayValue()} max={todayValue(365)} defaultValue={event?.date} required /></label><label><span>{t('Capacity')}</span><input name="capacity" type="number" min="2" max="100" defaultValue={event?.capacity || 12} required /></label></div>
           <LocationInput defaultValue={event?.location} defaultCoords={event?.lat ? [event.lat, event.lng] : null} />
-          <PhotoInput defaultValue={event?.image.startsWith('data:') ? event.image : ''} />
+          {online ? <small className="form-note">{t('The photo follows the category for now.')}</small> : <PhotoInput defaultValue={event?.image.startsWith('data:') ? event.image : ''} />}
           <label><span>{t('Description')}</span><textarea name="description" defaultValue={event?.description} rows="3" maxLength={1000} placeholder={t('What should people know?')} /></label>
-          <button className="submit-button" type="submit">{t(event ? 'Save changes' : 'Publish event')}</button>
+          {online ? <p className="form-note">{t('Everyone on Ramein can see this event, so don’t write a private address.')}</p> : !event && (
+            <div className="form-note"><p>{t('Without an account, this event is only saved on this phone.')}</p><button type="button" onClick={onSignIn}>{t('Sign in so others can see it')}</button></div>
+          )}
+          <button className="submit-button" type="submit" disabled={busy}>{t(busy ? 'One moment…' : event ? 'Save changes' : online ? 'Publish event' : 'Save on this phone')}</button>
         </form>
       </section>
     </div>

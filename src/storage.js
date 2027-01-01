@@ -22,6 +22,16 @@ export function readEvents(starters) {
   return [...events.map((event) => ({ ...event, attendees: Number(event.attendees) || 0 })), ...missing]
 }
 
+export const readRemoteEvents = () => {
+  const stored = read('local-loop-remote')
+  return Array.isArray(stored) ? stored.filter((event) => isEvent(event) && event.id < 0) : []
+}
+
+export function readSession() {
+  const stored = read('local-loop-session')
+  return isObject(stored) && typeof stored.token === 'string' && isObject(stored.user) && typeof stored.user.name === 'string' ? stored : null
+}
+
 export function readIds(key) {
   const stored = read(key)
   return new Set(Array.isArray(stored) ? stored.filter(isId) : [])

@@ -5,14 +5,25 @@ import { messageColumns } from './messages.js'
 import { findSession, startSession } from './sessions.js'
 import * as check from './validate.js'
 
-// Dipakai oleh daftar acara dan detail acara, supaya bentuk datanya selalu sama
-const selectEvents = `
-  SELECT events.id, events.title, events.location, events.starts_at, events.capacity,
-         users.name AS host,
-         COUNT(participants.user_id)::int AS joined
+// Dipakai oleh daftar dan detail acara, supaya bentuk datanya selalu sama.
+// $1 adalah pengguna yang melihat (boleh kosong), untuk mengisi mine dan joined_by_me.
+const eventsWhere = (condition) => `
+  SELECT events.id, events.title, events.category, events.description, events.location, events.lat, events.lng,
+         events.starts_at, events.capacity, users.name AS host,
+         COUNT(participants.user_id)::int AS joined,
+         COALESCE(events.creator_id = $1::int, false) AS mine,
+         COALESCE(bool_or(participants.user_id = $1::int), false) AS joined_by_me
   FROM events
   JOIN users ON users.id = events.creator_id
-  LEFT JOIN participants ON participants.event_id = events.id`
+  LEFT JOIN participants ON participants.event_id = events.id
+  WHERE ${condition}
+  GROUP BY events.id, users.name
+  ORDER BY events.starts_at, events.id`
+
+const readEvent = (body) => [
+  check.text(body.title, 'Nama acara', 80), check.category(body.category ?? 'Social'), check.optionalText(body.description, 'Deskripsi', 1000),
+  check.text(body.location, 'Lokasi', 150), ...check.coordinates(body.lat, body.lng), check.capacity(body.capacity),
+]
 
 // origins: alamat aplikasi yang boleh memakai server ini dari browser
 export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
@@ -30,7 +41,7 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
     if (origins.includes(origin)) {
       response.set('Access-Control-Allow-Origin', origin)
       if (request.method === 'OPTIONS') {
-        response.set({ 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' })
+        response.set({ 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' })
         return response.status(204).end()
       }
     }
@@ -38,19 +49,25 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
   })
   app.use(express.json({ limit: '20kb' }))
 
-  // Penjaga pintu: alamat yang memakainya hanya bisa dibuka setelah masuk
-  const requireUser = async (request, response, next) => {
-    const token = request.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1]
-    const session = await findSession(db, token)
-    if (!session) return response.status(401).json({ error: 'Silakan masuk dulu.' })
+  // Membaca siapa yang meminta. Tanpa token boleh lewat, tapi token yang sudah mati ditolak supaya aplikasi tahu harus masuk lagi.
+  const readUser = async (request, response, next) => {
+    const header = request.get('Authorization')
+    if (!header) return next()
+    const session = await findSession(db, header.match(/^Bearer (\S+)$/)?.[1])
+    if (!session) return response.status(401).json({ error: 'Silakan masuk lagi.' })
     request.user = session.user
     request.tokenHash = session.tokenHash
     next()
   }
+  // Penjaga pintu: alamat yang memakainya hanya bisa dibuka setelah masuk
+  const requireUser = [readUser, (request, response, next) => {
+    if (!request.user) return response.status(401).json({ error: 'Silakan masuk dulu.' })
+    next()
+  }]
 
-  // $1 diisi oleh database, bukan ditempel ke teks SQL. Ini yang mencegah SQL injection.
-  const findEvent = async (id) => {
-    const { rows } = await db.query(`${selectEvents} WHERE events.id = $1 GROUP BY events.id, users.name`, [id])
+  // $1 dan $2 diisi oleh database, bukan ditempel ke teks SQL. Ini yang mencegah SQL injection.
+  const findEvent = async (id, user) => {
+    const { rows } = await db.query(eventsWhere('events.id = $2'), [user?.id ?? null, id])
     return rows[0]
   }
 
@@ -99,19 +116,26 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
     response.status(204).end()
   })
 
+  // Untuk HP yang hilang: semua token pengguna ini dimatikan
+  app.post('/auth/logout-all', requireUser, async (request, response) => {
+    const { rows } = await db.query('DELETE FROM sessions WHERE user_id = $1 RETURNING token_hash', [request.user.id])
+    for (const row of rows) live.endSession(row.token_hash)
+    response.status(204).end()
+  })
+
   app.get('/auth/me', requireUser, (request, response) => response.json(request.user))
 
   // Acara dianggap selesai 2 jam setelah mulai, sama seperti di aplikasi
-  app.get('/events', async (request, response) => {
-    const { rows } = await db.query(`${selectEvents}
-      WHERE events.starts_at > now() - INTERVAL '2 hours'
-      GROUP BY events.id, users.name
-      ORDER BY events.starts_at, events.id`)
+  // Yang sudah selesai hanya dikirim ke pesertanya, untuk riwayat
+  app.get('/events', readUser, async (request, response) => {
+    const { rows } = await db.query(eventsWhere(`events.starts_at > now() - INTERVAL '2 hours'
+      OR (events.starts_at > now() - INTERVAL '1 year'
+        AND EXISTS (SELECT 1 FROM participants WHERE event_id = events.id AND user_id = $1::int))`), [request.user?.id ?? null])
     response.json(rows)
   })
 
-  app.get('/events/:id', async (request, response) => {
-    const event = await findEvent(check.eventId(request.params.id))
+  app.get('/events/:id', readUser, async (request, response) => {
+    const event = await findEvent(check.eventId(request.params.id), request.user)
     if (!event) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
     response.json(event)
   })
@@ -122,16 +146,61 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
     // Pembuatnya diambil dari token, bukan dari isian, supaya tidak bisa mengaku sebagai orang lain.
     const { rows } = await db.query(
       `WITH new_event AS (
-         INSERT INTO events (creator_id, title, location, starts_at, capacity)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id, creator_id
+         INSERT INTO events (creator_id, title, category, description, location, lat, lng, capacity, starts_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, creator_id
        ), host AS (
          INSERT INTO participants (user_id, event_id) SELECT creator_id, id FROM new_event
        )
        SELECT id FROM new_event`,
-      [request.user.id, check.text(body.title, 'Nama acara', 80), check.text(body.location, 'Lokasi', 150),
-        check.futureTime(body.starts_at), check.capacity(body.capacity)],
+      [request.user.id, ...readEvent(body), check.futureTime(body.starts_at)],
     )
-    response.status(201).json(await findEvent(rows[0].id))
+    response.status(201).json(await findEvent(rows[0].id, request.user))
+  })
+
+  // Mengunci acara dan memastikan yang meminta adalah pembuatnya
+  const lockOwnEvent = async (tx, id, user) => {
+    const { rows: [event] } = await tx.query('SELECT creator_id, starts_at FROM events WHERE id = $1 FOR UPDATE', [id])
+    if (!event) return { problem: [404, 'Acara tidak ditemukan.'] }
+    if (event.creator_id !== user.id) return { problem: [403, 'Hanya penyelenggara yang bisa mengubah acara ini.'] }
+    return { event }
+  }
+
+  app.put('/events/:id', requireUser, async (request, response) => {
+    const id = check.eventId(request.params.id)
+    const body = request.body ?? {}
+    const values = readEvent(body)
+    const capacity = values.at(-1)
+    const problem = await db.transaction(async (tx) => {
+      const { event, problem: denied } = await lockOwnEvent(tx, id, request.user)
+      if (denied) return denied
+      // jadwal yang tidak diubah boleh sudah lewat, misalnya saat memperbaiki deskripsi
+      const sameTime = new Date(body.starts_at).getTime() === event.starts_at.getTime()
+      const startsAt = sameTime ? event.starts_at : check.futureTime(body.starts_at)
+      const { rows: [{ joined }] } = await tx.query('SELECT COUNT(*)::int AS joined FROM participants WHERE event_id = $1', [id])
+      if (capacity < joined) return [409, `Sudah ada ${joined} peserta, jadi kapasitasnya tidak bisa lebih kecil dari itu.`]
+      await tx.query(
+        `UPDATE events SET title = $2, category = $3, description = $4, location = $5, lat = $6, lng = $7, capacity = $8, starts_at = $9
+         WHERE id = $1`,
+        [id, ...values, startsAt],
+      )
+      return null
+    })
+    if (problem) return response.status(problem[0]).json({ error: problem[1] })
+    response.json(await findEvent(id, request.user))
+  })
+
+  app.delete('/events/:id', requireUser, async (request, response) => {
+    const id = check.eventId(request.params.id)
+    const problem = await db.transaction(async (tx) => {
+      const { problem: denied } = await lockOwnEvent(tx, id, request.user)
+      if (denied) return denied
+      await tx.query('DELETE FROM messages WHERE event_id = $1', [id])
+      await tx.query('DELETE FROM participants WHERE event_id = $1', [id])
+      await tx.query('DELETE FROM events WHERE id = $1', [id])
+      return null
+    })
+    if (problem) return response.status(problem[0]).json({ error: problem[1] })
+    response.status(204).end()
   })
 
   app.get('/events/:id/participants', requireUser, async (request, response) => {
@@ -170,7 +239,7 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
       return null
     })
     if (problem) return response.status(problem[0]).json({ error: problem[1] })
-    response.json(await findEvent(id))
+    response.json(await findEvent(id, request.user))
   })
 
   app.delete('/events/:id/join', requireUser, async (request, response) => {
@@ -179,7 +248,7 @@ export function createApp(db, live, { origins = [], proxies = 0 } = {}) {
     if (!event) return response.status(404).json({ error: 'Acara tidak ditemukan.' })
     if (event.creator_id === request.user.id) return response.status(409).json({ error: 'Penyelenggara tidak bisa keluar dari acaranya sendiri.' })
     await db.query('DELETE FROM participants WHERE user_id = $1 AND event_id = $2', [request.user.id, id])
-    response.json(await findEvent(id))
+    response.json(await findEvent(id, request.user))
   })
 
   // Obrolan hanya untuk peserta

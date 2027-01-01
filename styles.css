@@ -507,7 +507,7 @@ h1, h2 { color: var(--ink); }
 
 /* Badge hitung mundur */
 .event-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-.badge-soon, .badge-full { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.badge-soon, .badge-full, .badge-where { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; }
 .badge-soon { background: var(--lime); }
 .badge-full { background: #fde3da; color: #a63a1f; }
 
@@ -667,3 +667,25 @@ h1, h2 { color: var(--ink); }
 @media (max-width: 980px) { .feed { padding-bottom: 80px; } }
 .detail-content { overflow-wrap: anywhere; }
 .detail-content > *, .detail-meta span, .detail-organizer > div { min-width: 0; }
+
+/* Akun */
+.account-backdrop { z-index: 90; }
+.account-reason { margin: 8px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.account-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 14px 0; padding: 4px; border-radius: 10px; background: var(--paper); }
+.account-tabs button { min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 13px; }
+.account-tabs button[aria-pressed=true] { background: #fff; font-weight: 800; box-shadow: 0 1px 3px rgba(32, 35, 31, .18); }
+.account-sheet small, .form-note { color: #5f6359; font-size: 12px; line-height: 1.5; }
+.account-sheet .account-show { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.account-sheet .account-show input { width: 18px; height: 18px; margin: 0; }
+.account-problem { margin: 0; padding: 10px 12px; border-radius: 8px; background: #fdecea; color: #9b1c12; font-size: 13px; }
+.submit-button:disabled { opacity: .6; }
+.form-note, .form-note p { margin: 0; }
+.form-note button { padding: 8px 0; border: 0; background: none; color: #45591f; font: inherit; font-weight: 800; text-decoration: underline; }
+.account-box { margin: 16px 0; padding: 14px; border-radius: 10px; background: var(--paper); }
+.account-box p { margin: 0 0 10px; font-size: 13px; overflow-wrap: anywhere; }
+.account-box div { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-box button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--ink); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
+.account-box button.quiet { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.account-box svg { width: 16px; }
+.badge-where { background: #e9ebe4; color: #4b4f45; }
+.detail-actions > button:only-child, .detail-secondary-actions > button:only-child { grid-column: 1 / -1; width: 100%; }
